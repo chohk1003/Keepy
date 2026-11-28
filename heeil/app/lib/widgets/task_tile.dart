@@ -11,6 +11,7 @@ import '../models/task.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../util/dates.dart';
+import '../util/swipe_feel.dart';
 import 'fx.dart';
 import 'pill.dart';
 import 'square_check.dart';
@@ -81,12 +82,7 @@ class _TaskTileState extends State<TaskTile>
       return;
     }
     _motion.animateWith(
-      SpringSimulation(
-        const SpringDescription(mass: 1, stiffness: 1050, damping: 58),
-        _x,
-        target,
-        velocity * .72,
-      ),
+      SpringSimulation(_feel.spring, _x, target, velocity * .72),
     );
   }
 
@@ -162,6 +158,9 @@ class _TaskTileState extends State<TaskTile>
   bool _measureQueued = false;
 
   /// 날짜 다이얼 단계 — 끌어온 거리의 경계와 그 단계가 뜻하는 일수.
+  /// 스와이프 느낌 템플릿의 확정 프리셋 (옵시디언 참고 자료)
+  static const _feel = SwipeFeel.mine;
+
   static const _stepEdges = <double>[24, 110, 180];
   static const _stepDays = <int>[0, 1, 2, 7];
 
@@ -303,20 +302,33 @@ class _TaskTileState extends State<TaskTile>
 
   void _end(DragEndDetails d) {
     if (_cancelled) return;
+    final velocity = d.primaryVelocity ?? 0;
     if (_raw < 0) {
-      final step = _step;
+      final step = _releaseStep(velocity);
       _close();
       if (step > 0) widget.onDial(addDays(dayOf(DateTime.now()), step));
     } else if (_raw >= 230) {
+      // 끝까지 밀어 넘긴 것은 속도와 무관하게 바로 삭제 (실수로 지우지 않게)
       _delete();
     } else {
       setState(() {
-        _deleteOpen = _raw >= 50 || (d.primaryVelocity ?? 0) > 500;
-
+        _deleteOpen = _raw + _feel.projectFromSeconds(velocity) >= 50;
         _dragging = false;
       });
-      _spring(_deleteOpen ? 76 : 0, d.primaryVelocity ?? 0);
+      _spring(_deleteOpen ? 76 : 0, velocity);
     }
+  }
+
+  /// 놓는 순간의 날짜 단계.
+  ///
+  /// 여기는 칸으로 스냅되는 곳이 아니라 **눈금이 보이는 다이얼**이라, 투사(놓은
+  /// 속도로 미끄러질 위치)를 그대로 쓰면 '내일'을 보며 놓았는데 '7일 뒤'가 되어
+  /// 글자와 결과가 어긋난다. 그래서 보이는 대로 고르고, 템플릿의 플릭 보정만
+  /// 가져왔다 — 제자리에서 톡 튕기면 거리가 짧아도 한 칸 ([SwipeFeel.flickVelocity]).
+  int _releaseStep(double velocity) {
+    var next = _stepIndex;
+    if (next == 0 && velocity < -_feel.flickVelocity * 1000) next = 1;
+    return _stepDays[next.clamp(0, _stepDays.length - 1)];
   }
 
   @override

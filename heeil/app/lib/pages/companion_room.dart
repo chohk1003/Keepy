@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../util/dates.dart';
+import '../util/swipe_feel.dart';
 import '../widgets/activity_bars.dart';
 import '../widgets/fx.dart';
 import '../widgets/room_scene.dart';
@@ -65,6 +66,10 @@ class _CompanionRoomState extends State<CompanionRoom>
   late final Ticker _ticker = createTicker(_onTick);
   Duration _last = Duration.zero;
   bool _started = false;
+
+  /// 날짜를 넘기기로 보는 거리 (투사한 위치 기준)
+  static const _dayCommit = 56.0;
+
   double _drag = 0, _swipe = 0;
 
   /// 방에서 보고 있는 날 — 좌우로 밀거나 그래프 막대를 눌러 바꾼다.
@@ -135,10 +140,14 @@ class _CompanionRoomState extends State<CompanionRoom>
           onHorizontalDragStart: (_) => _swipe = 0,
           onHorizontalDragUpdate: (d) => _swipe += d.delta.dx,
           onHorizontalDragEnd: (d) {
-            final velocity = d.primaryVelocity ?? 0;
-            if (_swipe < -40 || velocity < -400) {
+            // 투사: 놓은 속도로 계속 미끄러졌다면 어디까지 갔을지로 정한다.
+            // 그래서 짧게 톡 튕겨도 넘어가고, 길게 끌다 멈춰서 놓으면 제자리다.
+            final projected =
+                _swipe +
+                SwipeFeel.mine.projectFromSeconds(d.primaryVelocity ?? 0);
+            if (projected <= -_dayCommit) {
               _goto(addDays(_day, 1));
-            } else if (_swipe > 40 || velocity > 400) {
+            } else if (projected >= _dayCommit) {
               _goto(addDays(_day, -1));
             }
           },

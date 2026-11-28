@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../util/dates.dart';
+import '../util/swipe_feel.dart';
 import 'fx.dart';
 
 /// 날짜 화면 상단 캘린더 (UI설계서 03-1, CST-01 상단 1/4)
@@ -134,7 +135,7 @@ class _WeekCalendarState extends State<WeekCalendar> {
           const SizedBox(height: 2),
           Expanded(
             child: PageView.builder(
-              physics: const _CalendarSnapPhysics(
+              physics: const SwipeFeelPageScrollPhysics(
                 parent: ClampingScrollPhysics(),
               ),
               controller: _pages,
@@ -439,14 +440,4 @@ class _WeekGraph extends StatelessWidget {
       ],
     );
   }
-}
-
-class _CalendarSnapPhysics extends PageScrollPhysics {
-  const _CalendarSnapPhysics({super.parent});
-  @override
-  _CalendarSnapPhysics applyTo(ScrollPhysics? ancestor) =>
-      _CalendarSnapPhysics(parent: buildParent(ancestor));
-  @override
-  SpringDescription get spring =>
-      const SpringDescription(mass: 1, stiffness: 650, damping: 38);
 }
