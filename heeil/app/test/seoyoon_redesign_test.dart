@@ -30,9 +30,9 @@ void main() {
     await tester.tap(find.byKey(const Key('companion-header')));
     await advance(tester);
     final today = dayOf(state.now);
-    final start = weekStart(today);
-    // 같은 주에서 오늘이 아닌 날 하나 (일요일이면 월요일을 고른다)
-    final other = sameDay(start, today) ? addDays(start, 1) : start;
+    // 그래프는 오늘로 끝나는 7일이라 어제는 요일과 상관없이 늘 창 안에 있다.
+    // (월~일 주간으로 고르면 오늘이 일요일인 날 '내일'을 집어 실패했다)
+    final other = addDays(today, -1);
     expect(find.text(mdw(today)), findsOneWidget);
     await tester.tap(find.byKey(ValueKey('week-bar-${dayKey(other)}')));
     await advance(tester);
