@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import '../../core/dates.dart';
 import '../../core/theme.dart';
 import '../../models/app_settings.dart';
+import '../../models/task.dart' show TitleRule;
 import '../../services/eclass/eclass_import.dart';
 import '../../services/eclass/ical.dart';
 import '../../state/keepy_scope.dart';
@@ -17,9 +18,9 @@ import '../widgets/basics.dart';
 /// 2) 오늘부터 60일 안의 마감을 체크 목록으로 확인 → '선택한 N개 추가'
 /// 3) 할 일로 추가 (기한 = 마감일, 태그 '과제' 가 있으면 붙임). 이미 가져온 일정은 다시 나오지 않는다.
 ///
-/// 돌려주는 값: 추가한 할 일 id 목록 (취소하면 null).
-Future<List<String>?> showEclassSheet(BuildContext context) {
-  return showModalBottomSheet<List<String>>(
+/// 돌려주는 값: 추가한 할 일 id 와 제목을 정리한 할 일 수 (취소하면 null).
+Future<EclassSheetResult?> showEclassSheet(BuildContext context) {
+  return showModalBottomSheet<EclassSheetResult>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
@@ -27,6 +28,12 @@ Future<List<String>?> showEclassSheet(BuildContext context) {
     barrierColor: const Color(0x52000000),
     builder: (_) => const _EclassSheet(),
   );
+}
+
+class EclassSheetResult {
+  const EclassSheetResult({this.added = const <String>[], this.renamed = 0});
+  final List<String> added;
+  final int renamed;
 }
 
 class _EclassSheet extends StatefulWidget {
@@ -44,6 +51,12 @@ class _EclassSheetState extends State<_EclassSheet> {
   List<EclassItem>? _items;
   List<bool> _checked = <bool>[];
 
+  /// 받은 일정 전체 (이전에 가져온 할 일의 제목 정리에 씀).
+  List<CalendarEvent> _events = <CalendarEvent>[];
+
+  /// 이름 없이 코드로만 온 강좌 → 이름 입력 칸.
+  final Map<String, TextEditingController> _names = <String, TextEditingController>{};
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -58,6 +71,9 @@ class _EclassSheetState extends State<_EclassSheet> {
   @override
   void dispose() {
     if (_urlReady) _url.dispose();
+    for (final c in _names.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -141,41 +157,104 @@ class _EclassSheetState extends State<_EclassSheet> {
       _say('일정을 찾지 못했어요. e-class 캘린더 내보내기 주소(또는 .ics 내용)인지 확인해 주세요.', error: true);
       return;
     }
-    final skip = settings.settings.eclassImportedUids.toSet();
-    final items = eclassCandidates(events, today: tasks.today, skipUids: skip)
+    final cur = settings.settings;
+    final items = eclassCandidates(events, today: tasks.today, skipUids: cur.eclassImportedUids.toSet())
         .where((i) => tasks.byId(i.taskId) == null) // 다른 기기에서 가져와 동기화된 일정도 제외
         .toList();
+
+    // 코드로만 온 강좌: 새 후보와 이미 가져온 할 일 모두에서 모은다
+    final codes = <String>{
+      for (final i in eclassCandidates(events, today: tasks.today))
+        if (isCourseCode(i.course)) i.course,
+    }.toList()
+      ..sort();
+    for (final c in _names.values) {
+      c.dispose();
+    }
+    _names
+      ..clear()
+      ..addAll(<String, TextEditingController>{
+        for (final code in codes) code: TextEditingController(text: cur.eclassCourseNames[code] ?? ''),
+      });
+    _events = events;
+    final renames = _renames(cur.eclassCourseNames, cur.eclassCourseNames).length;
+
     setState(() {
       _items = items;
       _checked = List<bool>.filled(items.length, true);
-      _notice = items.isEmpty
-          ? '새로 가져올 마감이 없어요. (오늘부터 $eclassImportDays일 · 이미 가져온 일정 제외, 일정 ${events.length}개 확인)'
-          : '일정 ${events.length}개 중 오늘부터 $eclassImportDays일 안의 새 마감 ${items.length}개';
+      final parts = <String>[
+        items.isEmpty
+            ? '새로 가져올 마감이 없어요 (오늘부터 $eclassImportDays일, 이미 가져온 일정 제외)'
+            : '오늘부터 $eclassImportDays일 안의 새 마감 ${items.length}개',
+        if (renames > 0) '이전에 가져온 할 일 $renames개는 저장하면 제목이 정리돼요',
+      ];
+      _notice = parts.join(' · ');
       _noticeIsError = false;
     });
   }
 
-  void _add() {
+  /// 저장된 강좌 이름 + 입력 칸의 이름 (빈 칸은 이름 없음).
+  Map<String, String> _currentNames() {
+    final names = <String, String>{...KeepyScope.of(context).settings.settings.eclassCourseNames};
+    _names.forEach((code, c) {
+      final v = TitleRule.normalize(c.text);
+      if (v.isEmpty) {
+        names.remove(code);
+      } else {
+        names[code] = v;
+      }
+    });
+    return names;
+  }
+
+  /// 이미 가져온 할 일 중 사용자가 고치지 않은 것 → 새 제목. (예전 가공 없는 제목, 예전 강좌 이름의 제목)
+  List<(String, String)> _renames(Map<String, String> oldNames, Map<String, String> newNames) {
+    final tasks = KeepyScope.of(context).tasks;
+    final result = <(String, String)>[];
+    for (final e in _events) {
+      if (isOpeningEvent(e)) continue;
+      final task = tasks.byId(eclassTaskId(e.uid));
+      if (task == null) continue;
+      final target = eclassTitle(e, newNames);
+      final untouched = task.title == legacyEclassTitle(e) ||
+          task.title == eclassTitle(e) ||
+          task.title == eclassTitle(e, oldNames);
+      if (untouched && task.title != target && TitleRule.isValid(target)) result.add((task.id, target));
+    }
+    return result;
+  }
+
+  void _apply() {
     final items = _items;
     if (items == null) return;
     final scope = KeepyScope.of(context);
     final s = scope.settings.settings;
+    final oldNames = s.eclassCourseNames;
+    final names = _currentNames();
     final tag = s.tags.contains('과제') ? const <String>['과제'] : const <String>[];
+
+    final renames = _renames(oldNames, names);
+    for (final (id, title) in renames) {
+      scope.tasks.update(id, title: title);
+    }
     final selected = <EclassItem>[
       for (var i = 0; i < items.length; i++)
         if (_checked[i]) items[i],
     ];
     final added = scope.tasks.addExternal(<({String id, String title, DateTime due, List<String> tags})>[
-      for (final it in selected) (id: it.taskId, title: it.title, due: it.due, tags: tag),
+      for (final it in selected) (id: it.taskId, title: it.titleWith(names), due: it.due, tags: tag),
     ]);
     // 가져온 일정은 기억해 둔다 — 다음에 또 나오지 않고, 지운 할 일이 되살아나지 않게.
     final uids = <String>[...s.eclassImportedUids, for (final it in selected) it.uid];
     final kept = uids.length > AppSettings.maxEclassUids
         ? uids.sublist(uids.length - AppSettings.maxEclassUids)
         : uids;
-    scope.settings.update((c) => c.copyWith(eclassImportedUids: kept));
+    scope.settings.update((c) => c.copyWith(eclassImportedUids: kept, eclassCourseNames: names));
     HapticFeedback.lightImpact();
-    Navigator.pop(context, <String>[for (final t in added) t.id]);
+    Navigator.pop(
+      context,
+      EclassSheetResult(added: <String>[for (final t in added) t.id], renamed: renames.length),
+    );
   }
 
   void _disconnect() {
@@ -347,7 +426,61 @@ class _EclassSheetState extends State<_EclassSheet> {
   List<Widget> _reviewList() {
     final items = _items!;
     final count = _checked.where((c) => c).length;
+    final names = _currentNames();
     return <Widget>[
+      if (_names.isNotEmpty) ...<Widget>[
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 0, 4, 6),
+          child: Text(
+            '과목 이름이 코드로만 와요. 한 번 적어 두면 제목에 이름이 들어가요 (비워 두면 코드 그대로).',
+            style: KeepyText.footnote.copyWith(height: 1.45),
+          ),
+        ),
+        KeepyCard(
+          child: Column(
+            children: <Widget>[
+              for (final entry in _names.entries) ...<Widget>[
+                if (entry.key != _names.keys.first)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 14),
+                    child: Divider(height: 0.6, thickness: 0.6, color: KeepyColors.separator),
+                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
+                    children: <Widget>[
+                      SizedBox(
+                        width: 78,
+                        child: Text(
+                          entry.key,
+                          style: KeepyText.caption.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                      Expanded(
+                        child: TextField(
+                          key: Key('eclass-course-${entry.key}'),
+                          controller: entry.value,
+                          onChanged: (_) => setState(() {}),
+                          maxLength: 20,
+                          style: KeepyText.body.copyWith(fontSize: 14),
+                          decoration: const InputDecoration(
+                            border: InputBorder.none,
+                            isDense: true,
+                            counterText: '',
+                            contentPadding: EdgeInsets.symmetric(vertical: 13),
+                            hintText: '과목 이름 (예: 운영체제)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 12),
+      ],
       if (items.isNotEmpty)
         KeepyCard(
           child: Column(
@@ -379,7 +512,7 @@ class _EclassSheetState extends State<_EclassSheet> {
                         const SizedBox(width: 12),
                         Expanded(
                           child: Text(
-                            items[i].title,
+                            items[i].titleWith(names),
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: KeepyText.body.copyWith(fontSize: 14),
@@ -401,8 +534,8 @@ class _EclassSheetState extends State<_EclassSheet> {
       const SizedBox(height: 14),
       GradientButton(
         key: const Key('eclass-add'),
-        label: items.isEmpty ? '닫기' : (count == 0 ? '추가할 마감을 선택하세요' : '선택한 $count개 추가'),
-        onPressed: items.isEmpty ? () => Navigator.pop(context) : (count == 0 ? null : _add),
+        label: items.isEmpty ? '저장하고 닫기' : (count == 0 ? '추가 없이 저장' : '선택한 $count개 추가'),
+        onPressed: _apply,
       ),
       const SizedBox(height: 4),
       Center(

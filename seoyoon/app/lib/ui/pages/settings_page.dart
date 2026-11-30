@@ -139,14 +139,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                   valueHighlight: s.eclassCalendarUrl.isNotEmpty,
                   onTap: () => _openEclass(context),
                 ),
-                const _Row(
-                  leading: _ServiceIcon(letter: 'E', color: Color(0xFFFF3B30)),
-                  title: '에브리타임 시간표',
-                  value: '준비 중',
-                  enabled: false,
-                ),
               ]),
-              const _Footnote('eclass 는 캘린더 주소로 과제 마감을 가져와요. 에브리타임은 준비 중이에요.'),
+              const _Footnote('e-class 캘린더 주소로 과제·퀴즈 마감을 할 일로 가져와요.'),
 
               // 3. 날짜 화면 옵션 ---------------------------------------------
               const _GroupTitle('날짜 화면'),
@@ -271,9 +265,13 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
   /// 서비스 연동 — e-class 마감 가져오기 시트. 추가하면 토스트로 알린다.
   Future<void> _openEclass(BuildContext context) async {
     HapticFeedback.selectionClick();
-    final added = await showEclassSheet(context);
-    if (!mounted || added == null || added.isEmpty) return;
-    widget.toast.show('e-class 마감 ${added.length}개를 할 일로 가져왔어요');
+    final result = await showEclassSheet(context);
+    if (!mounted || result == null) return;
+    final parts = <String>[
+      if (result.added.isNotEmpty) 'e-class 마감 ${result.added.length}개를 가져왔어요',
+      if (result.renamed > 0) '제목 ${result.renamed}개를 정리했어요',
+    ];
+    if (parts.isNotEmpty) widget.toast.show(parts.join(' · '));
   }
 
   void _pickRemind(BuildContext context, SettingsStore store) {

@@ -60,7 +60,7 @@ void main() {
 
   test('후보: 오늘~60일, 지난 일정·이미 가져온 일정 제외, 자정 마감은 전날, 제목에 강좌', () {
     final items = eclassCandidates(parseIcs(_sample), today: today, skipUids: <String>{'104@learn.example'});
-    expect(items.map((i) => i.title), <String>['[자료구조] 3주차 과제 제출 마감', '[운영체제] 중간 퀴즈 종료']);
+    expect(items.map((i) => i.title), <String>['[자료구조] 3주차 과제 제출', '[운영체제] 중간 퀴즈']);
     expect(items[0].due, DateTime(2026, 12, 5));
     expect(items[1].due, DateTime(2026, 12, 9)); // 12/10 00:00 마감 → 12/9 밤까지
   });
@@ -103,5 +103,30 @@ void main() {
       throwsA(isA<EclassImportException>()),
     );
   });
-}
 
+  test('가공: HTML 문자·강좌 괄호·코드 강좌·마감 꼬리말 정리 (실제 e-class 모양)', () {
+    expect(decodeHtmlEntities('모바일&amp;스마트 &lt;A&gt; &#39;x&#39;'), "모바일&스마트 <A> 'x'");
+    expect(courseLabel('웹프로그래밍1(2026년도, 2학기, V000001, D)'), '웹프로그래밍1');
+    expect(courseLabel('모바일&amp;임베디드(2026년도, 2학기, V000002, 0)'), '모바일&임베디드');
+    expect(courseLabel('2026_20_V000003-V000003_A,B,7,N_ZZ001_U'), 'V000003');
+    expect(cleanSummary('과제26: REST 통신하기(제출마감: 12.03목 17:45 )'), '과제26: REST 통신하기');
+    expect(cleanSummary('4차 수시험 (종료 일시)'), '4차 수시험');
+    expect(cleanSummary('부품반납-12월8일까지'), '부품반납');
+    expect(cleanSummary('동영상제출-미니프로젝트'), '동영상제출-미니프로젝트');
+  });
+
+  test('퀴즈 시작 일정은 빼고, 코드 강좌는 적어 둔 이름으로 제목을 만든다', () {
+    const ics = 'BEGIN:VEVENT\nUID:q1o\nSUMMARY:2차 퀴즈 (시작 일시)\nCATEGORIES:2026_20_V000003-V000003_A_ZZ001_U\n'
+        'DTSTART:20261203T090000\nEND:VEVENT\n'
+        'BEGIN:VEVENT\nUID:q1c\nSUMMARY:2차 퀴즈 (종료 일시)\nCATEGORIES:2026_20_V000003-V000003_A_ZZ001_U\n'
+        'DTSTART:20261204T235900\nEND:VEVENT\n';
+    final items = eclassCandidates(parseIcs(ics), today: today);
+    expect(items.map((i) => i.uid), <String>['q1c']);
+    expect(items.single.title, '[V000003] 2차 퀴즈');
+    expect(isCourseCode(items.single.course), isTrue);
+    expect(items.single.titleWith(const <String, String>{'V000003': '운영체제'}), '[운영체제] 2차 퀴즈');
+    final e = parseIcs(ics).last;
+    expect(legacyEclassTitle(e), '[2026_20_V000003-V000003_A_ZZ001_U] 2차 퀴즈 (종료 일시)');
+    expect(eclassTitle(e, const <String, String>{'V000003': '운영체제'}), '[운영체제] 2차 퀴즈');
+  });
+}
