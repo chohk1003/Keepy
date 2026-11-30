@@ -564,6 +564,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 달력을 한 달 전체로 펼친 상태 (서윤님 구현).
+  ///
+  /// **저장하지 않는다** — 앱은 늘 접힌 주 보기로 연다. 6행 달력이 뜬 채로
+  /// 시작하면 목록이 좁아 매번 접어야 한다.
+  bool monthView = false;
+
+  /// 월 보기에서 보고 있는 달 (그 달 1일). 주 보기에서는 뜻이 없다.
+  DateTime monthAnchor = monthStart(DateTime.now());
+
+  void toggleMonthView() {
+    monthView = !monthView;
+    if (monthView) {
+      monthAnchor = monthStart(selectedDay);
+      notifyListeners();
+      return;
+    }
+    // 접을 때는 고른 날이 보이도록 주를 맞춘다 (다른 달에서 골랐을 수 있다)
+    selectDay(selectedDay);
+  }
+
+  void shiftMonth(int d) {
+    if (d == 0) return;
+    monthAnchor = DateTime(monthAnchor.year, monthAnchor.month + d);
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- 설정
   /// 화이트·다크 — 기본은 기기 설정을 따른다 (테마는 캐릭터 배경까지 바꾼다)
   AppTheme theme = AppTheme.system;

@@ -200,7 +200,14 @@ class _DatePageState extends State<DatePage>
               key: const Key('calendar-area'),
               duration: mq.disableAnimations ? Duration.zero : Motion.expansion,
               curve: Curves.easeOutCubic,
-              height: mq.padding.top + 136 + 24.0 * s.calendarRows,
+              height:
+                  (mq.padding.top +
+                          136 +
+                          24.0 *
+                              (s.monthView
+                                  ? monthRows(s.monthAnchor)
+                                  : s.calendarRows))
+                      .clamp(0.0, mq.size.height * 0.56),
               child: const WeekCalendar(),
             ),
             SizedBox(
