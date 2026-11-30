@@ -22,14 +22,6 @@ flutter run
 flutter run --dart-define-from-file=.env
 ```
 
-### 팀 Firebase 연결
-
-통합 앱의 공용 백엔드는 현규님이 설정한 Firebase 프로젝트입니다. 각 개발자는 현규님이 공유한 앱 설정을 사용합니다.
-
-1. 통합 앱 폴더인 `mergeProject/app`에서 `.env.example`을 `.env`로 복사합니다.
-2. `FIREBASE_API_KEY`, `FIREBASE_APP_ID`, `FIREBASE_PROJECT_ID`, `FIREBASE_MESSAGING_SENDER_ID`에 공유받은 값을 입력합니다. 네 값은 같은 프로젝트의 앱 설정에서 가져옵니다. 실제 값은 로컬 `.env`에 보관합니다.
-3. 각 기기에서 위의 `--dart-define-from-file=.env` 명령으로 앱을 실행합니다. **설정 → 계정**에서 같은 테스트 계정으로 로그인한 뒤 한 기기에 추가한 할 일이 다른 기기에도 표시되는지 확인합니다.
-
 ## 확인 방법
 
 ### 사진→후보→저장
@@ -95,8 +87,5 @@ Android 기기에서의 OCR 처리 시간과 제출용 캡처는 기기 검증 �
 | 출처 | 반영 내용 |
 |---|---|
 | 희일 | 할 일, 제스처, 테마, Firebase 동기화, 캐릭터 방 |
-| 현규 | MP3 Firebase 연동과 2기기 검증 절차 |
 | 도현 | MP4 OCR, 가져오기 캐시 정리, 권한 안내, 후보별 기한, 결과 복구 |
 | 서윤 | 월간 달력, 오늘 요약, 목록의 드래그 순서 편집 |
-
-도현의 MP5 나무 키우기 구현은 `dev` 브랜치의 `dohyeon/app`에 있습니다.
