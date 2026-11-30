@@ -8,12 +8,24 @@
 
 | 항목 | 버전 |
 |---|---|
-| Flutter | **3.47.9 stable** |
-| Dart | 3.13.7 (Flutter에 포함) |
+| Flutter | **3.47.5** |
+| Dart | 3.13.4 (Flutter에 포함) |
 
-- 터미널에서 `flutter --version` → `Flutter 3.47.9 • channel stable` 이 나와야 함.
+> 2026-11-30에 3.47.9 → **3.47.5로 내렸다.** 개정된 심사기준이 "Flutter 3.47.5 / Dart 3.13.4로 제작"을
+> 요구하고, 다른 버전이면 평가가 보류될 수 있다고 공지됐다. 현규 폴더는 이미 3.47.5로 작업돼 있었다.
+
+- 터미널에서 `flutter --version` → `Flutter 3.47.5` 가 나와야 함.
+- 이미 3.47.9를 받아 뒀다면 **다시 내려받지 않아도 된다.** SDK 폴더는 git 저장소라 태그만 바꾸면 됨:
+
+  ```powershell
+  cd C:\Dev\flutter_windows_3.47.9-stable\flutter
+  git checkout 3.47.5
+  flutter --version
+  ```
+
+  되돌리려면 같은 자리에서 `git checkout stable`. **폴더 이름은 `…3.47.9-stable` 그대로라 헷갈리니 주의.**
 - 예전에 받아 둔 다른 Flutter가 PATH에 먼저 잡혀 있으면 그쪽으로 빌드됨.
-  `where flutter` (Windows) 로 경로 확인하고, 시스템 환경 변수 PATH에는 3.47.9의 `flutter\bin` 하나만 남길 것.
+  `where flutter` (Windows) 로 경로 확인하고, 시스템 환경 변수 PATH에는 `flutter\bin` 하나만 남길 것.
 - SDK는 공백·한글 없는 경로에 둘 것 (예: `C:\Dev\...`).
 - **Windows 개발자 모드 필수**: 플러그인(shared_preferences 등)이 있는 프로젝트는 심볼릭 링크가 필요함.
   `start ms-settings:developers` → **개발자 모드** 켜기. 안 켜면 `pub get` 때 경고가 나오고 `flutter run -d windows` 빌드가 실패함.

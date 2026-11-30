@@ -4,7 +4,9 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: ^3.13.7
+  # 심사기준이 Flutter 3.47.5 / Dart 3.13.4 를 요구한다 (2026-11-30 개정).
+  # ^3.13.7 로 두면 Dart 3.13.4 에서 pub get 이 거부된다.
+  sdk: ^3.13.4
 
 dependencies:
   flutter:
