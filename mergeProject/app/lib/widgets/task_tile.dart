@@ -82,7 +82,7 @@ class _TaskTileState extends State<TaskTile>
       return;
     }
     _motion.animateWith(
-      SpringSimulation(_feel.spring, _x, target, velocity * .72),
+      SpringSimulation(_feel.spring, _x, target, velocity),
     );
   }
 
@@ -291,12 +291,7 @@ class _TaskTileState extends State<TaskTile>
     final target =
         _shownFor(_raw) +
         _resumeOffset * (1 - _resumeTravel / 48).clamp(0.0, 1.0);
-    if (_raw <= -24 || _resumeOffset.abs() > .5) {
-      _spring(target);
-    } else {
-      _motion.stop();
-      _motion.value = target;
-    }
+    _motion.value = target;
     _syncStep();
   }
 

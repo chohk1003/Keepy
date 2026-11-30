@@ -170,6 +170,8 @@ class _WeekCalendarState extends State<WeekCalendar> {
             child: s.monthView
                 ? _monthGrid(s, sel, today)
                 : PageView.builder(
+              // Let SwipeFeel choose the target page on release.
+              pageSnapping: false,
               physics: const SwipeFeelPageScrollPhysics(
                 parent: ClampingScrollPhysics(),
               ),

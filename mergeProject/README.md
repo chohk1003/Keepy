@@ -65,6 +65,23 @@ flutter build apk --debug
 
 Android 기기에서의 OCR 처리 시간과 제출용 캡처는 기기 검증 후 기록합니다. 캡처 순서와 파일명은 [스크린샷 체크리스트](screenshots/README.md)에 있습니다.
 
+## 스와이프 디자인 지침
+
+설정·메인·날짜 탭과 주간 달력은 손을 놓은 위치에 속도로 예상한 이동 거리를 더해 스냅할 페이지를 정합니다. 짧게 튕겨도 다음 페이지로 넘어가고, 천천히 조금만 끌었다 놓으면 원래 페이지로 돌아옵니다.
+
+| 원본 템플릿의 확정값 | 설정 |
+|---|---|
+| 감속률 | 0.999 |
+| 스프링 주기 / 감쇠비 | 210ms / 0.65 |
+| 플릭 기준 속도 | 0.13px/ms (Flutter에서 130px/s) |
+| 가장자리 저항 계수 / 최대 이동 설정 | 0.2 / 1칸 |
+
+값은 [SwipeFeel.mine](app/lib/util/swipe_feel.dart)에서 관리합니다. [전체 탭](app/lib/pages/home_shell.dart)과 [주간 달력](app/lib/widgets/week_calendar.dart)의 PageView는 pageSnapping을 false로 두어 SwipeFeelPageScrollPhysics가 페이지 전환을 처리하도록 합니다.
+
+[할 일 카드](app/lib/widgets/task_tile.dart)는 드래그 중 손의 이동을 즉시 반영합니다. 오른쪽으로 밀면 삭제 버튼이 열리거나 닫히는 위치로 스냅합니다. 왼쪽으로 밀면 날짜 다이얼에 표시된 기한을 선택하고 카드가 돌아옵니다.
+
+웹에서 전체 탭을 확인할 때는 메인 화면의 빈 영역에서 좌우로 튕겨 봅니다. 카드 위에서는 해당 카드의 날짜·삭제 제스처가 동작합니다.
+
 ## 통합 기능
 
 | 출처 | 반영 내용 |

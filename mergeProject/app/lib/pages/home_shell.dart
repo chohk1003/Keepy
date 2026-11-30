@@ -59,6 +59,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       extendBody: true,
       body: PageView(
         controller: _pages,
+        // Let SwipeFeel choose the target page on release.
+        pageSnapping: false,
         physics: const SwipeFeelPageScrollPhysics(
           parent: ClampingScrollPhysics(),
         ),
