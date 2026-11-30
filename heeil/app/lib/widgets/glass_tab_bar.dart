@@ -100,7 +100,7 @@ class _Item extends StatelessWidget {
     final active = t > 0.5;
     // 탭은 태그 색을 쓰지 않는다 — 같은 색은 어디서나 같은 태그를 뜻해야 하므로.
     // 고른 탭만 강조색, 나머지는 보조 글자색.
-    final color = Color.lerp(K.label2, K.blue, t)!;
+    final color = Color.lerp(K.label2, K.onDuck, t)!;
     return Semantics(
       label: spec.label,
       button: true,

@@ -197,15 +197,15 @@ class _QuickInputBarState extends State<QuickInputBar>
                 ),
                 child: Row(
                   children: [
-                    const Icon(
+                    Icon(
                       CupertinoIcons.calendar,
                       size: 14,
-                      color: Colors.white,
+                      color: K.onBrand,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       widget.dueLabel!,
-                      style: T.caption.copyWith(color: Colors.white),
+                      style: T.caption.copyWith(color: K.onBrand),
                     ),
                   ],
                 ),
@@ -362,7 +362,7 @@ class _SendButton extends StatelessWidget {
               child: Icon(
                 CupertinoIcons.arrow_up,
                 size: 20,
-                color: enabled ? Colors.white : K.label2,
+                color: enabled ? K.onBrand : K.label2,
               ),
             ),
           ),

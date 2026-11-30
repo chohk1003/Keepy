@@ -40,6 +40,8 @@ abstract final class K {
   static Color get blue =>
       _tone(const Color(0xFF6549C9), const Color(0xFFA290F2));
   static Color get indigo => blue;
+  /// 보라색 버튼과 선택 표시 위의 글자·아이콘.
+  static Color get onBrand => _tone(Colors.white, const Color(0xFF211936));
   static const purple = Color(0xFFBF5AF2);
   static const pink = Color(0xFFFF375F);
   static const red = Color(0xFFFF3B30);
@@ -74,6 +76,7 @@ abstract final class K {
   /// (고른 탭, 기록이 있는 날처럼). 넓은 바탕에는 쓰지 않는다.
   static Color get duck =>
       _tone(const Color(0xFFFFD957), const Color(0xFFE9C659));
+  static const onDuck = Color(0xFF302547);
   static Color get ink =>
       _tone(const Color(0xFF302547), const Color(0xFFECEAF6));
   static const crumb = Color(0xFFFF7354);
@@ -258,6 +261,7 @@ ThemeData buildTheme() {
     seedColor: K.blue,
     brightness: isDarkTone ? Brightness.dark : Brightness.light,
     primary: K.blue,
+    onPrimary: K.onBrand,
     surface: K.card,
   );
   return ThemeData(

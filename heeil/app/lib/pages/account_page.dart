@@ -110,9 +110,9 @@ class _AccountPageState extends State<AccountPage> {
                   gradient: K.brand,
                   shape: BoxShape.circle,
                 ),
-                child: const Icon(
+                child: Icon(
                   CupertinoIcons.person_fill,
-                  color: Colors.white,
+                  color: K.onBrand,
                   size: 26,
                 ),
               ),
@@ -232,7 +232,7 @@ class _AccountPageState extends State<AccountPage> {
   }) => Container(
     padding: padding,
     decoration: BoxDecoration(
-      color: Colors.white,
+      color: K.card,
       borderRadius: BorderRadius.circular(16),
     ),
     child: child,

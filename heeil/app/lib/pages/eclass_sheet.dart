@@ -18,7 +18,10 @@ import '../widgets/task_actions.dart';
 /// 서버로 올리지 않는다 (`AppState.eclassUrl`).
 Future<void> openEclassSheet(BuildContext context) => showCupertinoModalPopup<void>(
   context: context,
-  builder: (_) => const _EclassSheet(),
+  builder: (_) => const Material(
+    type: MaterialType.transparency,
+    child: _EclassSheet(),
+  ),
 );
 
 class _EclassSheet extends StatefulWidget {
@@ -184,7 +187,7 @@ class _EclassSheetState extends State<_EclassSheet> {
                           child: Text(
                             _busy ? '가져오는 중' : '가져오기',
                             style: T.subhead.copyWith(
-                              color: _busy ? K.label2 : Colors.white,
+                              color: _busy ? K.label2 : K.onBrand,
                               fontWeight: FontWeight.w700,
                             ),
                           ),
@@ -252,7 +255,7 @@ class _EclassSheetState extends State<_EclassSheet> {
                       ),
                       child: Text(
                         '$_count개 가져오기',
-                        style: T.headline.copyWith(color: Colors.white),
+                        style: T.headline.copyWith(color: _count > 0 ? K.onBrand : K.label2),
                       ),
                     ),
                   ),

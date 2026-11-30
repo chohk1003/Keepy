@@ -588,7 +588,7 @@ class _Toggle extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: T.caption.copyWith(color: on ? Colors.white : K.label2),
+          style: T.caption.copyWith(color: on ? K.onBrand : K.label2),
         ),
       ),
     );
@@ -607,9 +607,9 @@ class _AccountRow extends StatelessWidget {
       shape: BoxShape.circle,
       boxShadow: K.glow(K.indigo, a: 0.3, blur: 12),
     ),
-    child: const Icon(
+    child: Icon(
       CupertinoIcons.person_fill,
-      color: Colors.white,
+      color: K.onBrand,
       size: 26,
     ),
   );

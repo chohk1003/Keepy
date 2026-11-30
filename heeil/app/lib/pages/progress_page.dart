@@ -351,7 +351,7 @@ class _MonthGrid extends StatelessWidget {
                 child: Text(
                   '${day.day}',
                   style: T.footnote.copyWith(
-                    color: goal?.achieved == true ? Colors.white : K.ink,
+                    color: goal?.achieved == true ? K.onBrand : counts[index] > 0 ? K.onDuck : K.ink,
                   ),
                 ),
               ),

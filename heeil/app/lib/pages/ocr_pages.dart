@@ -252,9 +252,9 @@ class _Action extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18, color: Colors.white),
+            Icon(icon, size: 18, color: primary && !busy ? K.onBrand : Colors.white),
             const SizedBox(width: 8),
-            Text(label, style: T.headline.copyWith(color: Colors.white)),
+            Text(label, style: T.headline.copyWith(color: primary && !busy ? K.onBrand : Colors.white)),
           ],
         ),
       ),
@@ -550,13 +550,13 @@ class _ReviewPageState extends State<ReviewPage> {
                     RollingText(
                       '$_count',
                       style: T.headline.copyWith(
-                        color: Colors.white,
+                        color: _count > 0 ? K.onBrand : K.label2,
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                     Text(
                       '개 추가',
-                      style: T.headline.copyWith(color: Colors.white),
+                      style: T.headline.copyWith(color: _count > 0 ? K.onBrand : K.label2),
                     ),
                   ],
                 ),

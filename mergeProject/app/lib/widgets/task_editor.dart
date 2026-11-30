@@ -19,7 +19,6 @@ Future<void> showTaskEditor(BuildContext context, Task task) {
     context: context,
     isScrollControlled: true,
     useSafeArea: true,
-    backgroundColor: Colors.white,
     showDragHandle: true,
     sheetAnimationStyle: const AnimationStyle(
       duration: Motion.sheet,
