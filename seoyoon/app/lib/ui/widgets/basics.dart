@@ -314,7 +314,7 @@ class SectionHeader extends StatelessWidget {
             Text('$count', style: KeepyText.caption.copyWith(color: color.withValues(alpha: 0.7))),
           ],
           const Spacer(),
-          if (trailing != null) trailing!,
+          ?trailing,
         ],
       ),
     );

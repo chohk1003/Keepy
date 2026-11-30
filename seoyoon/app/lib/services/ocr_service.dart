@@ -24,6 +24,21 @@ class UnsupportedOcrService implements OcrService {
       throw UnsupportedError('이 기기에서는 글자 인식을 지원하지 않습니다.');
 }
 
+/// 촬영 한 번의 결과 — 줄 단위 후보와 기기 안 인식에 걸린 시간 (MP4 · NFR-02).
+class OcrScan {
+  const OcrScan(this.lines, {this.elapsed});
+
+  final List<String> lines;
+
+  /// [OcrService.recognizeLines] 한 번에 걸린 시간. 붙여넣기처럼 인식을 거치지 않으면 null.
+  final Duration? elapsed;
+
+  /// 검토 화면에 보여 줄 요약. 예) '5줄 · 0.84초'
+  String get summary => elapsed == null
+      ? '${lines.length}줄'
+      : '${lines.length}줄 · ${(elapsed!.inMilliseconds / 1000).toStringAsFixed(2)}초';
+}
+
 final _bullet = RegExp(r'^\s*(?:[-–—•·*▪◦○●□■☐☑✓✔]|\d{1,2}[.)]|[①-⑳])\s*');
 
 /// 인식 결과 텍스트를 줄 단위 할 일 후보로 나눈다.

@@ -286,7 +286,7 @@ class _DatePageState extends State<DatePage> with AutomaticKeepAliveClientMixin 
                 },
                 layoutBuilder: (current, previous) => Stack(
                   alignment: Alignment.topCenter,
-                  children: <Widget>[...previous, if (current != null) current],
+                  children: <Widget>[...previous, ?current],
                 ),
                 child: content,
               ),

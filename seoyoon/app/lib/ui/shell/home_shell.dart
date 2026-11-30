@@ -104,9 +104,9 @@ class _HomeShellState extends State<HomeShell> {
     _inputFocus.unfocus();
     _swipes.closeAll();
     final scope = KeepyScope.of(context);
-    final candidates = await OcrCapturePage.open(context, scope.ocr);
-    if (!mounted || candidates == null || candidates.isEmpty) return;
-    final titles = await showOcrReview(context, candidates);
+    final scan = await OcrCapturePage.open(context, scope.ocr);
+    if (!mounted || scan == null || scan.lines.isEmpty) return;
+    final titles = await showOcrReview(context, scan.lines, elapsed: scan.elapsed);
     if (!mounted || titles == null || titles.isEmpty) return;
     final added = scope.tasks.addAll(
       titles,

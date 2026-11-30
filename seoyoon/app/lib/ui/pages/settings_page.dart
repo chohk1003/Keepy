@@ -9,11 +9,13 @@ import '../../state/keepy_scope.dart';
 import '../../state/settings_store.dart';
 import '../../state/sync_controller.dart';
 import '../../state/task_store.dart';
-import '../game/stair_game_page.dart';
+import '../../game/duck_painter.dart';
+import '../game/pool_page.dart';
 import '../widgets/basics.dart';
 import '../widgets/tag_manager_sheet.dart';
 import '../widgets/undo_toast.dart';
 import 'account_sheet.dart';
+import 'eclass_sheet.dart';
 
 /// 설정 화면 (UI 설계서 01 / 요구사항 3.2 '설정 및 완료 이벤트').
 class SettingsPage extends StatefulWidget {
@@ -44,11 +46,8 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
         listenable: Listenable.merge(<Listenable>[store, tasks, sync]),
         builder: (context, _) {
           final s = store.settings;
-          final characterLabel = switch (s.effectiveCharacterStyle) {
-            CharacterStyle.boy => '남자',
-            CharacterStyle.girl => '여자',
-            CharacterStyle.photo => '내 사진',
-          };
+          final today = tasks.todayStat;
+          final todayPercent = today.total == 0 ? 0 : (today.done * 100 / today.total).round();
           void change(AppSettings Function(AppSettings) f) {
             HapticFeedback.selectionClick();
             store.update(f);
@@ -88,7 +87,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
               ]),
 
               // 화면 모드 (v0.4) ------------------------------------------------
-              _GroupTitle('화면'),
+              const _GroupTitle('화면'),
               _Group(children: <Widget>[
                 _Row(
                   leading: Icon(
@@ -105,7 +104,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                   ),
                 ),
               ]),
-              _Footnote('시스템을 고르면 휴대폰의 다크 모드 설정을 따라가요.'),
+              const _Footnote('시스템을 고르면 휴대폰의 다크 모드 설정을 따라가요.'),
               const _GroupTitle('알림'),
               _Group(children: <Widget>[
                 _Row(
@@ -136,19 +135,12 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 _Row(
                   leading: const _ServiceIcon(letter: 'e', color: Color(0xFF2F6BFF)),
                   title: 'eclass',
-                  value: s.eclassConnected ? '연결됨' : '연결하기',
-                  valueHighlight: s.eclassConnected,
-                  onTap: () => change((c) => c.copyWith(eclassConnected: !c.eclassConnected)),
-                ),
-                _Row(
-                  leading: const _ServiceIcon(letter: 'E', color: Color(0xFFFF3B30)),
-                  title: '에브리타임 시간표',
-                  value: s.everytimeConnected ? '연결됨' : '연결하기',
-                  valueHighlight: s.everytimeConnected,
-                  onTap: () => change((c) => c.copyWith(everytimeConnected: !c.everytimeConnected)),
+                  value: s.eclassCalendarUrl.isNotEmpty ? '연결됨' : '연결하기',
+                  valueHighlight: s.eclassCalendarUrl.isNotEmpty,
+                  onTap: () => _openEclass(context),
                 ),
               ]),
-              const _Footnote('실제 일정 가져오기는 다음 단계에서 연결됩니다. 지금은 연결 상태만 저장돼요.'),
+              const _Footnote('e-class 캘린더 주소로 과제·퀴즈 마감을 할 일로 가져와요.'),
 
               // 3. 날짜 화면 옵션 ---------------------------------------------
               const _GroupTitle('날짜 화면'),
@@ -214,15 +206,15 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 ),
               ]),
 
-              // 6. 미니게임 (v0.3) -----------------------------------------------
-              const _GroupTitle('미니게임'),
+              // 6. 오리 수영장 (v0.7, 옛 미니게임 자리) --------------------------
+              const _GroupTitle('POOL PARTY'),
               _Group(children: <Widget>[
                 _Row(
-                  leading: const StairsIcon(size: 19),
-                  title: '계단 오르기',
-                  subtitle: '이번 달 완료한 만큼 내 캐릭터가 계단을 올라요',
+                  leading: const DuckFaceIcon(size: 21),
+                  title: 'POOL PARTY',
+                  subtitle: '오늘 할 일을 끝낼수록 오리의 하루가 바뀌어요',
                   trailing: CupertinoSwitch(
-                    key: const Key('minigame-switch'),
+                    key: const Key('pool-switch'),
                     value: s.miniGameEnabled,
                     activeTrackColor: KeepyColors.blue,
                     onChanged: (v) => change((c) => c.copyWith(miniGameEnabled: v)),
@@ -230,9 +222,9 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 ),
                 if (s.miniGameEnabled)
                   _Row(
-                    title: '지금 해 보기',
-                    value: '$characterLabel · 펫 ${s.pet.label}',
-                    onTap: () => StairGamePage.open(context),
+                    title: '지금 보기',
+                    value: '오늘 $todayPercent%',
+                    onTap: () => PoolPage.open(context),
                   ),
               ]),
               const _Footnote('켜면 메인 화면 오른쪽 위에 바로가기 아이콘이 생겨요. 끄면 아이콘도 사라져요.'),
@@ -270,6 +262,18 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
 
   // ------------------------------------------------------------ 시트·대화상자
 
+  /// 서비스 연동 — e-class 마감 가져오기 시트. 추가하면 토스트로 알린다.
+  Future<void> _openEclass(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final result = await showEclassSheet(context);
+    if (!mounted || result == null) return;
+    final parts = <String>[
+      if (result.added.isNotEmpty) 'e-class 마감 ${result.added.length}개를 가져왔어요',
+      if (result.renamed > 0) '제목 ${result.renamed}개를 정리했어요',
+    ];
+    if (parts.isNotEmpty) widget.toast.show(parts.join(' · '));
+  }
+
   void _pickRemind(BuildContext context, SettingsStore store) {
     showCupertinoModalPopup<void>(
       context: context,
@@ -304,7 +308,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
         padding: const EdgeInsets.only(top: 6),
         decoration: BoxDecoration(
           color: KeepyColors.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: SafeArea(
           top: false,
@@ -407,7 +411,7 @@ class _Group extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
         items.add(Padding(
-          padding: EdgeInsets.only(left: 16),
+          padding: const EdgeInsets.only(left: 16),
           child: Divider(height: 0.6, thickness: 0.6, color: KeepyColors.separator),
         ));
       }
@@ -465,7 +469,7 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
           if (value != null)
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 170),
@@ -606,7 +610,7 @@ class _CompletionLog extends StatelessWidget {
     final recent = tasks.recentCompletions();
     if (recent.isEmpty) {
       return KeepyCard(
-        padding: EdgeInsets.symmetric(vertical: 22),
+        padding: const EdgeInsets.symmetric(vertical: 22),
         child: Center(child: Text('아직 완료한 할 일이 없어요', style: KeepyText.caption)),
       );
     }

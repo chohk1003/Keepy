@@ -8,8 +8,61 @@ import '../models/task.dart';
 import '../models/task_status.dart';
 import '../models/task_status.dart' as rules show isDelayed, statusOf;
 
+/// 태그 하나의 오늘 통계 (v0.7).
+class TagStat {
+  const TagStat({required this.tag, required this.total, required this.done, this.untagged = false});
+
+  /// 화면에 보일 이름 ('미지정' 이면 태그 없는 일).
+  String get label => untagged ? '미지정' : '#$tag';
+
+  /// 태그 없는 할 일 묶음 (통계에 '미지정' 으로 표시, v0.7).
+  final bool untagged;
+  final String tag;
+  final int total;
+  final int done;
+}
+
+/// 오늘 통계 패널에 보여 줄 내용 (v0.7).
+class TodayTagSummary {
+  const TodayTagSummary({
+    required this.stats,
+    required this.hiddenCount,
+    required this.untaggedCount,
+    required this.top,
+  });
+
+  /// 많은 순 최대 5개
+  final List<TagStat> stats;
+
+  /// 5개 밖이라 안 보이는 태그 수
+  final int hiddenCount;
+
+  /// 태그 없는 오늘 할 일 수
+  final int untaggedCount;
+
+  /// '오늘 가장 많이 한 일' — 완료 수가 가장 많은 태그 (완료가 없으면 개수가 가장 많은 태그)
+  final TagStat? top;
+}
+
 /// 하루치 통계 (캘린더 칸 색, 완료율).
 @immutable
+/// 일별 완료 막대의 한 조각 (v0.7).
+class DoneSegment {
+  const DoneSegment({required this.tag, required this.count});
+
+  static const untaggedKey = '\u0000미지정';
+  static const otherKey = '\u0000기타';
+
+  final String tag;
+  final int count;
+
+  bool get untagged => tag == untaggedKey;
+  bool get other => tag == otherKey;
+
+  /// 화면에 보일 이름
+  String get label => untagged ? '미지정' : other ? '기타' : '#$tag';
+}
+
 class DayStat {
   const DayStat({required this.total, required this.done});
   final int total;
@@ -86,8 +139,8 @@ class TaskStore extends ChangeNotifier {
   double get _nextOrder =>
       _tasks.isEmpty ? 0 : _tasks.map((t) => t.order).reduce(max) + 1;
 
-  /// 이번 달 계단 (미니게임): 기한이 이번 달이거나, 기한 없이 이번 달에 만든 할 일.
-  /// 계단 수 = 전체(미완료·지연 포함), 오른 칸 = 완료 수.
+  /// 이번 달 통계: 기한이 이번 달이거나, 기한 없이 이번 달에 만든 할 일 (v0.3, 옛 미니게임 계단).
+  /// 전체(미완료·지연 포함)와 완료 수.
   DayStat monthStat(DateTime month) {
     bool inMonth(DateTime d) => d.year == month.year && d.month == month.month;
     final list = _tasks.where((t) => t.due != null ? inMonth(t.due!) : inMonth(t.createdAt));
@@ -106,6 +159,135 @@ class TaskStore extends ChangeNotifier {
   DayStat statOn(DateTime day) {
     final list = _tasks.where((t) => t.due != null && isSameDay(t.due!, day));
     return DayStat(total: list.length, done: list.where((t) => t.done).length);
+  }
+
+  /// 어느 하루의 할 일 (v0.7 수영장 · 통계 공통 기준).
+  /// - 완료한 일: **완료한 날** 기준. 전날이 기한이던 일(지연)이나 기한 없는 일도 그날 끝냈으면 그날의 일.
+  /// - 아직 안 끝낸 일: 그날이 기한인 일 + 기한 없이 그날 만든 일.
+  List<Task> tasksOfDay(DateTime day) {
+    return sorted(_tasks.where((t) {
+      if (t.done) {
+        final counted = doneDayOf(t);
+        return counted != null && isSameDay(counted, day);
+      }
+      final due = t.due;
+      return due != null ? isSameDay(due, day) : isSameDay(t.createdAt, day);
+    }));
+  }
+
+  /// 끝낸 할 일을 어느 날의 '완료'로 셀지 (v0.7).
+  /// - 기본은 **끝낸 날** (지연된 일·기한 없는 일도 끝낸 날로).
+  /// - 단, 기한보다 **미리** 끝냈으면 그 **기한 날**로 센다. 예: 24일까지인 일을 23일에 끝내면 24일의 완료.
+  DateTime? doneDayOf(Task t) {
+    final completed = t.completedAt;
+    if (!t.done || completed == null) return null;
+    final day = dateOnly(completed);
+    final due = t.due;
+    if (due != null && dateOnly(due).isAfter(day)) return dateOnly(due);
+    return day;
+  }
+
+  /// 어느 하루의 완료율.
+  DayStat statOfDay(DateTime day) {
+    final list = tasksOfDay(day);
+    return DayStat(total: list.length, done: list.where((t) => t.done).length);
+  }
+
+  /// 오늘의 할 일 = [tasksOfDay] (오늘).
+  List<Task> get todayTasks => tasksOfDay(today);
+
+  /// 오늘의 완료율 (오리 수영장 물 높이).
+  DayStat get todayStat {
+    final list = todayTasks;
+    return DayStat(total: list.length, done: list.where((t) => t.done).length);
+  }
+
+  /// 오늘의 태그별 통계 — 개수 많은 순(같으면 완료 많은 순, 같으면 태그 목록 순)으로 최대 [limit] 개.
+  /// 사용자가 만든 태그를 포함해 할 일에 붙은 모든 태그를 센다.
+  TodayTagSummary todayTagStats({List<String> tagOrder = const <String>[], int limit = 5}) {
+    final byTag = <String, TagStat>{};
+    var untagged = 0;
+    var untaggedDone = 0;
+    for (final t in todayTasks) {
+      if (t.tags.isEmpty) {
+        untagged++;
+        if (t.done) untaggedDone++;
+      }
+      for (final tag in t.tags.toSet()) {
+        final prev = byTag[tag] ?? TagStat(tag: tag, total: 0, done: 0);
+        byTag[tag] = TagStat(tag: tag, total: prev.total + 1, done: prev.done + (t.done ? 1 : 0));
+      }
+    }
+    // 태그 없는 일은 '미지정' 한 묶음으로 함께 순위를 매긴다 (같은 개수면 태그들 뒤).
+    int orderOf(TagStat e) {
+      if (e.untagged) return tagOrder.length + 1;
+      final i = tagOrder.indexOf(e.tag);
+      return i < 0 ? tagOrder.length : i;
+    }
+
+    final all = <TagStat>[
+      ...byTag.values,
+      if (untagged > 0) TagStat(tag: '', total: untagged, done: untaggedDone, untagged: true),
+    ]
+      ..sort((a, b) {
+        final byTotal = b.total.compareTo(a.total);
+        if (byTotal != 0) return byTotal;
+        final byDone = b.done.compareTo(a.done);
+        if (byDone != 0) return byDone;
+        final byOrder = orderOf(a).compareTo(orderOf(b));
+        return byOrder != 0 ? byOrder : a.tag.compareTo(b.tag);
+      });
+    TagStat? top;
+    for (final e in all) {
+      if (top == null || e.done > top.done) top = e;
+    }
+    return TodayTagSummary(
+      stats: all.take(limit).toList(),
+      hiddenCount: all.length > limit ? all.length - limit : 0,
+      untaggedCount: untagged,
+      top: top,
+    );
+  }
+
+  /// 일별 완료 막대 (v0.7 POOL PARTY 통계): 그날 **끝낸** 할 일을 태그별로 나눈 조각들 (아래 → 위 순서, 많은 순).
+  /// 할 일의 첫 태그로 나누고 태그 없는 일은 '미지정'. 조각은 최대 5개:
+  /// 태그가 6개 이상이면 위의 4개만 이름으로 보이고 나머지는 '기타' 한 조각.
+  /// 4번째와 5번째가 같은 개수라 무엇을 보일지 정할 수 없으면, 그 개수인 태그들도 모두 '기타'로 보낸다.
+  List<DoneSegment> doneSegmentsOn(DateTime day, {List<String> tagOrder = const <String>[]}) {
+    final counts = <String, int>{};
+    for (final t in tasksOfDay(day)) {
+      if (!t.done) continue;
+      final key = t.tags.isEmpty ? DoneSegment.untaggedKey : t.tags.first;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+    int orderOf(String tag) {
+      if (tag == DoneSegment.untaggedKey) return tagOrder.length + 1;
+      final i = tagOrder.indexOf(tag);
+      return i < 0 ? tagOrder.length : i;
+    }
+
+    final list = counts.entries.toList()
+      ..sort((a, b) {
+        final byCount = b.value.compareTo(a.value);
+        if (byCount != 0) return byCount;
+        final byOrder = orderOf(a.key).compareTo(orderOf(b.key));
+        return byOrder != 0 ? byOrder : a.key.compareTo(b.key);
+      });
+    DoneSegment seg(MapEntry<String, int> e) => DoneSegment(tag: e.key, count: e.value);
+    if (list.length <= 5) return list.map(seg).toList();
+    var named = list.take(4).toList();
+    final cut = list[4].value;
+    if (named.last.value == cut) named = named.where((e) => e.value != cut).toList();
+    final rest = list.skip(named.length).fold<int>(0, (sum, e) => sum + e.value);
+    return <DoneSegment>[...named.map(seg), DoneSegment(tag: DoneSegment.otherKey, count: rest)];
+  }
+
+  /// 통계 막대에 보일 날들: 오늘 기준 7일 전 ~ 7일 뒤 (15일, 가운데 = 오늘).
+  /// 미리 끝낸 일은 그 기한 날 막대에 미리 쌓인다.
+  static const chartRange = 7;
+  List<DateTime> get chartDays {
+    final t = today;
+    return <DateTime>[for (var i = -chartRange; i <= chartRange; i++) DateTime(t.year, t.month, t.day + i)];
   }
 
   /// 기한이 지정된 날짜들 (오름차순, 중복 없음).
@@ -138,8 +320,11 @@ class TaskStore extends ChangeNotifier {
   int get dueTodayOpenCount =>
       _tasks.where((t) => !t.done && t.due != null && isSameDay(t.due!, today)).length;
   int get delayedCount => _tasks.where((t) => statusOf(t) == TaskStatus.delayed).length;
-  int get doneTodayCount =>
-      _tasks.where((t) => t.done && t.completedAt != null && isSameDay(t.completedAt!, today)).length;
+  /// 오늘 완료: [doneDayOf] 기준 (기한보다 미리 끝낸 일은 그 기한 날의 완료로 센다, v0.7).
+  int get doneTodayCount => _tasks.where((t) {
+        final d = doneDayOf(t);
+        return d != null && isSameDay(d, today);
+      }).length;
 
   /// 최근 완료 기록 (설정 화면의 완료 이벤트 내역).
   List<Task> recentCompletions({int limit = 8}) {
@@ -198,6 +383,33 @@ class TaskStore extends ChangeNotifier {
         order: base + i,
       ));
       i++;
+    }
+    if (added.isEmpty) return added;
+    _tasks = <Task>[..._tasks, ...added];
+    _commit();
+    return added;
+  }
+
+  /// 외부 일정 가져오기 (서비스 연동 · e-class): id 를 정해서 넣는다.
+  ///
+  /// 같은 id 가 이미 있으면 건너뛴다 — 사용자가 고친 제목·완료 상태를 덮지 않고,
+  /// 두 기기에서 같은 일정을 가져와도 동기화(MP3) 때 하나로 합쳐진다.
+  List<Task> addExternal(Iterable<({String id, String title, DateTime due, List<String> tags})> items) {
+    final now = _clock();
+    final base = _nextOrder;
+    final ids = <String>{for (final t in _tasks) t.id};
+    final added = <Task>[];
+    for (final item in items) {
+      if (!TitleRule.isValid(item.title) || !ids.add(item.id)) continue;
+      added.add(Task(
+        id: item.id,
+        title: TitleRule.normalize(item.title),
+        createdAt: now,
+        due: dateOnly(item.due),
+        tags: List<String>.unmodifiable(item.tags),
+        updatedAt: now,
+        order: base + added.length,
+      ));
     }
     if (added.isEmpty) return added;
     _tasks = <Task>[..._tasks, ...added];
@@ -394,7 +606,7 @@ class TaskStore extends ChangeNotifier {
     final t = today;
     final samples = <(String, int?, List<String>, bool)>[
       ('모바일 앱 UI 시안 정리', 0, <String>['과제'], false),
-      ('자료구조 3주차 과제 제출', 2, <String>['과제', '수업'], false),
+      ('자료구조 3주차 과제 제출', 2, <String>['과제'], false),
       ('팀 프로젝트 회의 준비', 3, <String>['팀 프로젝트'], false),
       ('알고리즘 강의 복습', 0, <String>['수업'], false),
       ('요구사항 명세서 검토', 0, <String>['팀 프로젝트'], true),

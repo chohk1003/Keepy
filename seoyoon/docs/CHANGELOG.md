@@ -1,5 +1,53 @@
 # Changelog
 
+## 0.8.0 — 2026-11-30 · 서비스 연동 (e-class)
+
+- 설정 > 서비스 연동 > eclass: e-class(Moodle) 캘린더 내보내기 주소(.ics)를 붙여넣어 **과제·퀴즈 마감을 할 일로 가져오기** — 학번·비밀번호 없이
+- 오늘부터 60일 안의 새 마감을 체크 목록으로 보여 주고 '선택한 N개 추가' (제목 `[강좌] 일정`, 기한 = 마감일, 자정 마감은 전날, 태그 '과제')
+- 가져온 일정 UID 를 기기에 기억(최대 500개)해 중복·되살아남 방지, 할 일 id 를 UID 에서 만들어 두 기기 동기화 때 하나로 합쳐짐
+- PC 웹은 학교 서버가 직접 요청을 막아 '.ics 내용 붙여넣기' 로 대신, '연결 해제'
+- 에브리타임 시간표: 공식 API·내보내기가 없어 '준비 중' 으로 표시 (가짜 '연결됨' 저장 제거)
+- 추가: `services/eclass/ical.dart`, `services/eclass/eclass_import.dart`, `ui/pages/eclass_sheet.dart`, `TaskStore.addExternal`, 설정 `eclassCalendarUrl`·`eclassImportedUids`·`eclassLastImport`
+- 테스트 62개 (`eclass_import_test.dart` 6개)
+- MP3 실서버 확인: Supabase 무료 프로젝트로 휴대폰(Android)·PC Chrome 두 기기 동기화, 오프라인 작성 → 복귀 반영 (README 6절)
+
+## 0.7.1 — 2026-11-30 · 4단계(MP4) 마무리
+
+- OCR 처리 시간 측정: 사진을 받은 뒤 기기 안 인식이 끝날 때까지 `Stopwatch` 로 재서 검토 시트 위쪽에 `온디바이스 인식 · N줄 · 0.00초` 로 표시, `flutter run` 로그에 `[Keepy OCR] N줄 · 000ms` 출력
+- `OcrScan`(후보 줄 + 처리 시간) 추가 — `OcrCapturePage.open` 이 돌려주는 값, `showOcrReview(..., elapsed:)`
+- README 3-5절을 4단계 기준(인식 라이브러리·검토 UI 흐름·프라이버시·권한 안내·측정 방법·측정 표)으로 보강, 6절에 MP4 기준 추가
+- 테스트 56개 (인식 시간 요약, 검토 화면 시간 표시)
+- Android 카메라 권한(`CAMERA`) 선언을 설정 스크립트(`tool/setup_platforms.ps1`·`.sh`)에 추가 — 선언이 없으면 앱 권한 목록에 카메라가 없어 거부 안내를 확인할 수 없었음 (실기기에서 발견)
+
+## 0.7.0 — 2026-11-23 · POOL PARTY · 오늘 통계 · 일별 완료 막대
+
+**POOL PARTY** (옛 미니게임 '계단 오르기' 를 교체, 기본 켜짐)
+- 직접 그린 노란 오리 캐릭터 (한성대 마스코트 등 실제 캐릭터는 쓰지 않음)
+- 메인 오른쪽 위 오리 얼굴 아이콘으로 열고, **같은 자리에 뜨는 X** 로 닫음
+- 오늘 완료율에 따른 장면: 50% 미만 **아침 방**(파자마·잠옷 모자·베개, 침대) / 50% 이상 **책상**(셔츠·넥타이·노트북·커피·책·스탠드, 사진 액자, 옆에서 본 시점) / 100% **수영장 파티**(화면 가득 찬 물, 선글라스·튜브·칵테일·비치볼)
+- 라이트·다크별 창문: 아침 — 커튼 양쪽 열림 / 한쪽 닫힘 + 막 뜬 해, 책상 — 커튼 열림 + 중천의 해 / 모두 닫힘 + 스탠드 불빛. 100% 는 두 모드 같음
+- 100% 에서 휴대폰 기울기(안드로이드·iOS) 또는 클릭한 곳(웹·PC)으로 오리 이동, 비치볼은 벽·오리에 부딪혀 튕김
+- 위 4분의 1 **일별 완료 막대**: 그날 끝낸 일만 태그별 조각으로 쌓음(최다가 아래, 최대 5조각·'기타'), 막대 위 완료율, 오늘 기준 -7일~+7일, 좌우로 넘기기·막대 누르기·'오늘로'
+
+**오늘 통계**
+- 메인 `keepy` 로고를 누르면 로고와 날짜 사이에 펼쳐짐 (안경·학사모·엄지 척 오리, '오늘 가장 많이 한 일' + 태그 칩, 태그별 막대 최대 5개, 태그 없는 일은 '미지정')
+
+**규칙·조작**
+- '하루' 기준 통일: 끝낸 일은 끝낸 날, 단 기한보다 미리 끝내면 그 기한 날 (`TaskStore.tasksOfDay` · `doneDayOf`) — 오늘 요약·통계·장면·막대 공통
+- 태그는 할 일 하나에 **하나만** (다른 태그를 누르면 기존 태그 자동 해제)
+- 다크 모드 연한 글자·아이콘 한 단계 밝게
+
+**코드**
+- 추가: `game/duck_painter.dart`, `ui/game/pool_page.dart`, `ui/game/daily_chart.dart`, `ui/pages/today_stats_panel.dart`
+- 삭제: `ui/game/stair_game_page.dart`, `game/pixel_art.dart`, `services/character_maker.dart`, `services/person_mask_*.dart`, `test/pixel_art_test.dart`
+- 패키지: `sensors_plus` 추가, `google_mlkit_selfie_segmentation` · `image` 제거 (설정 저장 형식은 그대로)
+- 테스트 54개 (POOL PARTY·장면·통계·막대·태그 하나만·'하루' 기준 추가)
+
+**문서**
+- README 를 기능·용도·파일별 설명·폴더 구조·과제 기준을 담은 한 문서로 통합
+- 옛 문서 삭제: `README_KEEPY.md`, `docs/IMPLEMENTATION.md`, `docs/MODIFY_GUIDE.md`, `docs/PROMPTS.md`, `docs/MP3_프롬프트.md`, `docs/단계별_정리_MP1-MP3.md` (Git 기록에는 남아 있음)
+- 스크린샷 `extra_05·11~14` 를 최종 화면으로 교체
+
 ## 2026-11-18 · 팀 저장소 구조 맞추기 (앱 코드 변경 없음)
 
 - 팀 저장소에서 내 결과물을 `seoyoon/` 폴더로 옮김 (팀장 공지 '깃 관리': 루트에는 개인 폴더만, dev 로 풀 리퀘스트)
