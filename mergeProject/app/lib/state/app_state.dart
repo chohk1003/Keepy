@@ -160,11 +160,78 @@ class AppState extends ChangeNotifier {
   Iterable<Task> get _live => _tasks.where((t) => !t.deleted);
 
   List<Task> get tasks => List.unmodifiable(_live);
-  List<Task> get todo => sortByDate(_live.where((t) => !t.done));
-  List<Task> get done => sortByDate(_live.where((t) => t.done));
+  List<Task> get todo => _sorted(_live.where((t) => !t.done));
+  List<Task> get done => _sorted(_live.where((t) => t.done));
 
   List<Task> ofStatus(TaskStatus st) =>
-      sortByDate(_live.where((t) => statusOf(t) == st));
+      _sorted(_live.where((t) => statusOf(t) == st));
+
+  /// 직접 끌어서 정한 순서 (할 일 id → 자리값).
+  ///
+  /// **이 기기에만 저장한다.** 설정과 같은 자리에 두므로 Firestore 로 올라가지
+  /// 않는다 — 순서만 바꿨는데 다른 기기의 제목 수정을 덮어쓰는 일을 피하려는 것.
+  final Map<String, double> manualOrder = {};
+
+  /// 날짜순(기본) 위에 직접 정한 순서를 덮어쓴다.
+  ///
+  /// 한 번도 안 바꿨으면 [sortByDate] 그대로다. 바꾼 뒤에는 자리값이 있는
+  /// 항목이 그 순서로, 없는 항목(그 뒤 새로 추가한 것)은 날짜순으로 뒤에 붙는다.
+  List<Task> _sorted(Iterable<Task> list) {
+    final out = sortByDate(list);
+    if (manualOrder.isEmpty) return out;
+    // List.sort 는 안정 정렬이 아니라서 원래 자리를 기억해 둔다
+    final was = {for (var i = 0; i < out.length; i++) out[i].id: i};
+    out.sort((a, b) {
+      final ao = manualOrder[a.id], bo = manualOrder[b.id];
+      if (ao != null && bo != null && ao != bo) return ao.compareTo(bo);
+      if (ao == null && bo != null) return 1;
+      if (ao != null && bo == null) return -1;
+      return was[a.id]!.compareTo(was[b.id]!);
+    });
+    return out;
+  }
+
+  /// 처음 순서를 바꿀 때 지금 보이는 차례를 그대로 자리값으로 굳힌다.
+  void _seedOrder() {
+    if (manualOrder.isNotEmpty) return;
+    var i = 0.0;
+    for (final t in sortByDate(_live)) {
+      manualOrder[t.id] = i++;
+    }
+  }
+
+  /// 한 구역 안에서 끌어 순서 바꾸기 (서윤님 `TaskStore.reorder` 규칙).
+  ///
+  /// [ids] 는 그 구역에 보이는 순서 그대로의 id 목록. 그 구역이 쓰던 자리값을
+  /// 새 차례대로 다시 나눠 주므로 다른 구역은 영향이 없다.
+  ///
+  /// [newIndex] 는 **옮긴 뒤 자리**다 (`SliverReorderableList.onReorderItem`이
+  /// 주는 값 그대로 — 예전 `onReorder`처럼 1을 빼지 않는다).
+  void reorder(List<String> ids, int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= ids.length) return;
+    final target = newIndex.clamp(0, ids.length - 1);
+    if (target == oldIndex) return;
+    _seedOrder();
+
+    final moved = List<String>.of(ids);
+    moved.insert(target, moved.removeAt(oldIndex));
+    final slots = [for (final id in ids) manualOrder[id] ?? 0.0]..sort();
+    // 같은 값이 있으면 구분되도록 살짝 벌린다
+    for (var k = 1; k < slots.length; k++) {
+      if (slots[k] <= slots[k - 1]) slots[k] = slots[k - 1] + 0.001;
+    }
+    for (var k = 0; k < moved.length; k++) {
+      manualOrder[moved[k]] = slots[k];
+    }
+    notifyListeners();
+  }
+
+  /// 직접 정한 순서를 모두 버리고 날짜순으로 되돌린다.
+  void clearManualOrder() {
+    if (manualOrder.isEmpty) return;
+    manualOrder.clear();
+    notifyListeners();
+  }
 
   /// 날짜순: 기한 빠른 순 → 기한 없는 항목은 뒤 → 같은 날은 만든 순
   static List<Task> sortByDate(Iterable<Task> list) {
@@ -683,6 +750,7 @@ class AppState extends ChangeNotifier {
     'eclass': eclass,
     'everytime': everytime,
     'overdueDays': overdueDays,
+    'order': {for (final e in manualOrder.entries) e.key: e.value},
     'dayGoals': {for (final e in dayGoals.entries) e.key: e.value.toJson()},
     'unlockedRewards': unlockedRewards.toList(),
   };
@@ -715,6 +783,15 @@ class AppState extends ChangeNotifier {
     }
     final rewards = m['unlockedRewards'];
     if (rewards is List) unlockedRewards.addAll(rewards.whereType<String>());
+    final order = m['order'];
+    if (order is Map) {
+      for (final e in order.entries) {
+        final v = e.value;
+        if (e.key is String && v is num) {
+          manualOrder[e.key as String] = v.toDouble();
+        }
+      }
+    }
     theme = AppTheme.values.firstWhere(
       (e) => e.name == m['theme'],
       orElse: () => AppTheme.system,
