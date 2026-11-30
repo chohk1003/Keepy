@@ -583,15 +583,14 @@ void main() {
         ..setRateStyle(RateStyle.graph)
         ..setNotify(false)
         ..setNotifyTime(const TimeOfDay(hour: 7, minute: 5))
-        ..setEclass(true)
-        ..setEverytime(true)
+        ..setEclassUrl('https://eclass.hansung.ac.kr/calendar/export?x=1')
         ..setOverdueDays(7);
 
       expect(s.rateStyle, RateStyle.graph);
       expect(s.notify, isFalse);
       expect(s.notifyTime, const TimeOfDay(hour: 7, minute: 5));
       expect(s.eclass, isTrue);
-      expect(s.everytime, isTrue);
+      expect(s.eclassUrl, contains('eclass.hansung.ac.kr'));
       expect(s.overdueDays, 7);
     });
 

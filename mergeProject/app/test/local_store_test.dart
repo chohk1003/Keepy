@@ -77,7 +77,7 @@ void main() {
         ..setNotify(false)
         ..toggleRemind(1)
         ..setNotifyTime(const TimeOfDay(hour: 7, minute: 5))
-        ..setEclass(true);
+        ..setEclassUrl('https://eclass.hansung.ac.kr/calendar/export?x=1');
       await a.flush();
 
       expect(store.hasData, isTrue);
@@ -105,7 +105,7 @@ void main() {
       expect(b.remindDays, {0, 1});
       expect(b.notifyTime, const TimeOfDay(hour: 7, minute: 5));
       expect(b.eclass, isTrue);
-      expect(b.everytime, isFalse);
+      expect(b.eclassUrl, contains('eclass.hansung.ac.kr'));
       expect(b.statusOf(back), TaskStatus.late, reason: '복원 후에도 분류가 유지됨');
     });
 
