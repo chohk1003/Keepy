@@ -247,18 +247,33 @@ class AppState extends ChangeNotifier {
   /// 제목 최대 길이 (입력 바와 같은 규칙, CST-03)
   static const maxTitle = 100;
 
-  int addAll(Iterable<String> titles, {DateTime? due}) {
+  /// OCR 경로에도 입력 바와 같은 1~100자 규칙 적용 (넘치면 자름, CST-03).
+  /// 쓸 수 없는 제목이면 null.
+  static String? _normalizeTitle(String raw) {
+    var s = raw.trim();
+    if (s.isEmpty) return null;
+    if (s.characters.length > maxTitle) {
+      s = s.characters.take(maxTitle).toString().trimRight();
+    }
+    return s.isEmpty ? null : s;
+  }
+
+  int addAll(Iterable<String> titles, {DateTime? due}) =>
+      addEach([for (final t in titles) (title: t, due: due)]);
+
+  /// 후보마다 다른 기한을 받는 일괄 추가 (MP4 검토 화면).
+  ///
+  /// 제목 규칙은 [addAll]과 같다. 빈 제목은 건너뛰고, **실제로 추가한 개수**를
+  /// 돌려준다 — 검토 화면이 "N개 추가"와 건너뛴 수를 안내하는 데 쓴다.
+  int addEach(Iterable<({String title, DateTime? due})> items) {
     var n = 0;
-    for (final title in titles) {
-      var s = title.trim();
-      if (s.isEmpty) continue;
-      // OCR 경로에도 입력 바와 같은 1~100자 규칙 적용 (넘치면 자름)
-      if (s.characters.length > maxTitle) {
-        s = s.characters.take(maxTitle).toString().trimRight();
-      }
+    for (final item in items) {
+      final s = _normalizeTitle(item.title);
+      if (s == null) continue;
+      final d = item.due;
       _tasks.insert(
         n,
-        Task(id: _nextId(), title: s, due: due == null ? null : dayOf(due)),
+        Task(id: _nextId(), title: s, due: d == null ? null : dayOf(d)),
       );
       n++;
     }
