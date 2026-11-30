@@ -160,6 +160,9 @@ class AppState extends ChangeNotifier {
   Iterable<Task> get _live => _tasks.where((t) => !t.deleted);
 
   List<Task> get tasks => List.unmodifiable(_live);
+
+  /// 지운 것(tombstone)까지 포함한 id — 가져오기가 같은 일정을 되살리지 않게
+  Iterable<String> get rawTaskIds => _tasks.map((t) => t.id);
   List<Task> get todo => _sorted(_live.where((t) => !t.done));
   List<Task> get done => _sorted(_live.where((t) => t.done));
 
@@ -341,6 +344,32 @@ class AppState extends ChangeNotifier {
       _tasks.insert(
         n,
         Task(id: _nextId(), title: s, due: d == null ? null : dayOf(d)),
+      );
+      n++;
+    }
+    if (n > 0) notifyListeners();
+    return n;
+  }
+
+  /// 바깥에서 가져온 할 일 (e-class 마감).
+  ///
+  /// id 를 밖에서 정한다 — 같은 일정은 늘 같은 id 라서 다시 가져와도 겹치지 않고,
+  /// 지운 것(tombstone)도 되살아나지 않는다. 두 기기에서 가져와도 동기화 때 합쳐진다.
+  int addImported(Iterable<({String id, String title, DateTime? due})> items) {
+    final known = {for (final t in _tasks) t.id};
+    var n = 0;
+    for (final item in items) {
+      if (!known.add(item.id)) continue;
+      final s = _normalizeTitle(item.title);
+      if (s == null) continue;
+      final d = item.due;
+      _tasks.insert(
+        n,
+        Task(
+          id: item.id,
+          title: s,
+          due: d == null ? null : dayOf(d),
+        ),
       );
       n++;
     }
@@ -666,8 +695,11 @@ class AppState extends ChangeNotifier {
   bool notify = true;
   final Set<int> remindDays = {0};
   TimeOfDay notifyTime = const TimeOfDay(hour: 9, minute: 0);
+  /// e-class 연동을 켰는지 (주소가 있으면 켜진 것)
   bool eclass = false;
-  bool everytime = false;
+
+  /// e-class 캘린더 내보내기 주소. 개인 토큰이 들어 있어 **이 기기에만** 둔다.
+  String eclassUrl = '';
 
   void setCalendarRows(int r) {
     calendarRows = r;
@@ -705,13 +737,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setEclass(bool v) {
-    eclass = v;
-    notifyListeners();
-  }
-
-  void setEverytime(bool v) {
-    everytime = v;
+  void setEclassUrl(String v) {
+    eclassUrl = v.trim();
+    eclass = eclassUrl.isNotEmpty;
     notifyListeners();
   }
 
@@ -748,7 +776,7 @@ class AppState extends ChangeNotifier {
     'remindDays': remindDays.toList(),
     'notifyTime': '${notifyTime.hour}:${notifyTime.minute}',
     'eclass': eclass,
-    'everytime': everytime,
+    'eclassUrl': eclassUrl,
     'overdueDays': overdueDays,
     'order': {for (final e in manualOrder.entries) e.key: e.value},
     'dayGoals': {for (final e in dayGoals.entries) e.key: e.value.toJson()},
@@ -816,8 +844,8 @@ class AppState extends ChangeNotifier {
         minute: int.tryParse(nt[1]) ?? 0,
       );
     }
-    eclass = m['eclass'] as bool? ?? false;
-    everytime = m['everytime'] as bool? ?? false;
+    eclassUrl = m['eclassUrl'] as String? ?? '';
+    eclass = eclassUrl.isNotEmpty;
     overdueDays = m['overdueDays'] as int? ?? 3;
   }
 

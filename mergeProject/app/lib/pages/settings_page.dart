@@ -9,6 +9,7 @@ import '../util/dates.dart';
 import '../widgets/fx.dart';
 import '../widgets/task_actions.dart';
 import 'account_page.dart';
+import 'eclass_sheet.dart';
 
 /// 설정 화면 (UI설계서 01) + 완료 이벤트 내역 — iOS 설정 앱 스타일
 class SettingsPage extends StatelessWidget {
@@ -86,28 +87,11 @@ class SettingsPage extends StatelessWidget {
                 _Row(
                   icon: CupertinoIcons.book_fill,
                   colors: const [Color(0xFF30D158), Color(0xFF00C7BE)],
-                  title: 'eclass',
-                  trailing: CupertinoSwitch(
-                    value: s.eclass,
-                    activeTrackColor: K.green,
-                    onChanged: (v) {
-                      HapticFeedback.lightImpact();
-                      s.setEclass(v);
-                    },
-                  ),
-                ),
-                _Row(
-                  icon: CupertinoIcons.table_fill,
-                  colors: const [Color(0xFFFF375F), Color(0xFFBF5AF2)],
-                  title: '에브리타임',
-                  trailing: CupertinoSwitch(
-                    value: s.everytime,
-                    activeTrackColor: K.green,
-                    onChanged: (v) {
-                      HapticFeedback.lightImpact();
-                      s.setEverytime(v);
-                    },
-                  ),
+                  title: 'e-class 마감 가져오기',
+                  subtitle: s.eclass
+                      ? '연결됨 · 눌러서 다시 가져오기'
+                      : '과제·퀴즈 마감을 할 일로',
+                  onTap: () => openEclassSheet(context),
                 ),
               ],
             ),
@@ -604,7 +588,7 @@ class _Toggle extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: T.caption.copyWith(color: on ? Colors.white : K.label2),
+          style: T.caption.copyWith(color: on ? K.onBrand : K.label2),
         ),
       ),
     );
@@ -623,9 +607,9 @@ class _AccountRow extends StatelessWidget {
       shape: BoxShape.circle,
       boxShadow: K.glow(K.indigo, a: 0.3, blur: 12),
     ),
-    child: const Icon(
+    child: Icon(
       CupertinoIcons.person_fill,
-      color: Colors.white,
+      color: K.onBrand,
       size: 26,
     ),
   );

@@ -339,11 +339,13 @@ class _DayCell extends StatelessWidget {
     final Color? fill = selected || total == 0
         ? null
         : (allDone ? _greens : _blues)[level];
-    final darkFill = fill != null && (allDone ? level >= 1 : level >= 2);
+    final filled = selected || fill != null;
 
     final wd = date.weekday % 7; // 0: 일
-    final fg = selected || darkFill
-        ? Colors.white
+    final fg = selected
+        ? K.onBrand
+        : fill != null
+        ? (fill.computeLuminance() > 0.179 ? Colors.black : Colors.white)
         : wd == 0
         ? K.red
         : wd == 6
@@ -372,15 +374,12 @@ class _DayCell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(size * 0.3),
                 gradient: selected ? K.brand : null,
                 color: selected ? null : (fill ?? Colors.transparent),
-                boxShadow: selected
-                    ? K.glow(K.indigo, a: 0.4, blur: 12)
-                    : const [],
               ),
               child: Stack(
                 alignment: Alignment.center,
                 children: [
                   // 오늘: 그라데이션 숫자 + 아래 짧은 막대
-                  if (today && !selected && !darkFill)
+                  if (today && !filled)
                     GradientText('${date.day}', style: _numStyle(size, true))
                   else
                     Text(
@@ -395,8 +394,8 @@ class _DayCell extends StatelessWidget {
                         height: 3,
                         decoration: BoxDecoration(
                           borderRadius: BorderRadius.circular(2),
-                          gradient: selected || darkFill ? null : K.brand,
-                          color: selected || darkFill ? Colors.white : null,
+                          gradient: filled ? null : K.brand,
+                          color: filled ? fg : null,
                         ),
                       ),
                     ),

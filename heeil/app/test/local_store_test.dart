@@ -62,8 +62,11 @@ void main() {
       final store = await openEmptyStore();
       final a = boot(store);
 
-      final t = a.add('운영체제 과제',
-          due: DateTime(2026, 11, 3), tags: {TaskTag.assignment, TaskTag.team});
+      final t = a.add(
+        '운영체제 과제',
+        due: DateTime(2026, 11, 3),
+        tags: {TaskTag.assignment, TaskTag.team},
+      );
       a.setDone(t, true);
       a.add('장보기');
       a
@@ -74,7 +77,7 @@ void main() {
         ..setNotify(false)
         ..toggleRemind(1)
         ..setNotifyTime(const TimeOfDay(hour: 7, minute: 5))
-        ..setEclass(true);
+        ..setEclassUrl('https://eclass.hansung.ac.kr/calendar/export?x=1');
       await a.flush();
 
       expect(store.hasData, isTrue);
@@ -102,7 +105,7 @@ void main() {
       expect(b.remindDays, {0, 1});
       expect(b.notifyTime, const TimeOfDay(hour: 7, minute: 5));
       expect(b.eclass, isTrue);
-      expect(b.everytime, isFalse);
+      expect(b.eclassUrl, contains('eclass.hansung.ac.kr'));
       expect(b.statusOf(back), TaskStatus.late, reason: '복원 후에도 분류가 유지됨');
     });
 
@@ -118,8 +121,11 @@ void main() {
     });
 
     test('손상된 항목 하나는 그 항목만 건너뛴다', () async {
-      final good =
-          Task(id: 'ok', title: '정상', createdAt: DateTime(2026, 11, 2)).toJson();
+      final good = Task(
+        id: 'ok',
+        title: '정상',
+        createdAt: DateTime(2026, 11, 2),
+      ).toJson();
       final store = await openStore({
         'keepy.tasks.v1': jsonEncode([
           good,

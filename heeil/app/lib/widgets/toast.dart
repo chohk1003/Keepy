@@ -20,7 +20,7 @@ abstract final class Toast {
     required IconData icon,
     List<Color> colors = const [Color(0xFF0A84FF), Color(0xFF5E5CE6)],
     VoidCallback? undo,
-    Duration life = const Duration(milliseconds: 600),
+    Duration? life,
   }) {
     if (!context.mounted) return;
     final overlay = Overlay.maybeOf(context, rootOverlay: true);
@@ -55,7 +55,7 @@ abstract final class Toast {
     overlay.insert(entry);
     _entry = entry;
     _view = key;
-    _timer = Timer(life, dismiss);
+    _timer = Timer(life ?? const Duration(milliseconds: 600), dismiss);
   }
 
   static void dismiss({bool immediate = false}) {
@@ -98,11 +98,12 @@ class _ToastView extends StatefulWidget {
   State<_ToastView> createState() => _ToastViewState();
 }
 
-class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMixin {
+class _ToastViewState extends State<_ToastView>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _c = AnimationController(
     vsync: this,
-    duration: const Duration(milliseconds: 160),
-    reverseDuration: const Duration(milliseconds: 140),
+    duration: Motion.dismiss,
+    reverseDuration: Motion.dismiss,
   )..forward();
 
   Future<void> hide() => _c.reverse();
@@ -121,7 +122,10 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
       child: FadeTransition(
         opacity: a,
         child: SlideTransition(
-          position: Tween<Offset>(begin: const Offset(0, 0.4), end: Offset.zero).animate(a),
+          position: Tween<Offset>(
+            begin: const Offset(0, 0.4),
+            end: Offset.zero,
+          ).animate(a),
           child: ScaleTransition(
             scale: Tween<double>(begin: 0.92, end: 1).animate(a),
             child: Material(
@@ -134,14 +138,18 @@ class _ToastViewState extends State<_ToastView> with SingleTickerProviderStateMi
                     ShaderMask(
                       blendMode: BlendMode.srcIn,
                       shaderCallback: (r) =>
-                          LinearGradient(colors: widget.colors).createShader(Offset.zero & r.size),
+                          LinearGradient(colors: widget.colors)
+                              .createShader(Offset.zero & r.size),
                       child: Icon(widget.icon, size: 22, color: Colors.white),
                     ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text(
                         widget.text,
-                        style: T.subhead.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
+                        style: T.subhead.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
                     ),
                     if (widget.onUndo != null)

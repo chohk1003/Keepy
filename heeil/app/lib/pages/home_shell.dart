@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
+import '../theme.dart';
+import '../util/swipe_feel.dart';
 import '../widgets/glass_tab_bar.dart';
 import 'date_page.dart';
 import 'main_page.dart';
@@ -35,7 +37,8 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.paused || state == AppLifecycleState.inactive) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive) {
       AppScope.read(context).flush();
     }
   }
@@ -44,7 +47,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (i == _index) return;
     _pages.animateToPage(
       i,
-      duration: const Duration(milliseconds: 380),
+      duration: Motion.navigation,
       curve: Curves.easeOutCubic,
     );
   }
@@ -56,7 +59,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
       extendBody: true,
       body: PageView(
         controller: _pages,
-        physics: const PageScrollPhysics(parent: BouncingScrollPhysics()),
+        // Let SwipeFeel choose the target page on release.
+        pageSnapping: false,
+        physics: const SwipeFeelPageScrollPhysics(
+          parent: ClampingScrollPhysics(),
+        ),
         onPageChanged: (i) {
           HapticFeedback.selectionClick();
           FocusScope.of(context).unfocus();

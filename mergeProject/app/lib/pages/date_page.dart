@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/cupertino.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
@@ -329,16 +328,16 @@ class _DatePageState extends State<DatePage>
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Icon(
+                    Icon(
                       CupertinoIcons.arrow_uturn_left,
                       size: 15,
-                      color: Colors.white,
+                      color: K.onBrand,
                     ),
                     const SizedBox(width: 6),
                     Text(
                       '오늘',
                       style: T.subhead.copyWith(
-                        color: Colors.white,
+                        color: K.onBrand,
                         fontWeight: FontWeight.w700,
                       ),
                     ),
@@ -430,7 +429,7 @@ class _DayTitle extends StatelessWidget {
                     ),
                     child: Text(
                       '오늘',
-                      style: T.caption.copyWith(color: Colors.white),
+                      style: T.caption.copyWith(color: K.onBrand),
                     ),
                   ),
               ],

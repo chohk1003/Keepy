@@ -9,6 +9,7 @@ import '../util/dates.dart';
 import '../widgets/fx.dart';
 import '../widgets/task_actions.dart';
 import 'account_page.dart';
+import 'eclass_sheet.dart';
 
 /// 설정 화면 (UI설계서 01) + 완료 이벤트 내역 — iOS 설정 앱 스타일
 class SettingsPage extends StatelessWidget {
@@ -32,17 +33,13 @@ class SettingsPage extends StatelessWidget {
         ),
         SliverList.list(
           children: [
-            _Section(
-              children: [
-                const _AccountRow(),
-              ],
-            ),
+            _Section(children: [const _AccountRow()]),
             _Section(
               header: '알림',
               children: [
                 _Row(
                   icon: CupertinoIcons.bell_fill,
-                  colors: const [Color(0xFFFF453A), Color(0xFFFF2D55)],
+                  colors: K.deleteColors,
                   title: '알림',
                   trailing: CupertinoSwitch(
                     value: s.notify,
@@ -90,28 +87,33 @@ class SettingsPage extends StatelessWidget {
                 _Row(
                   icon: CupertinoIcons.book_fill,
                   colors: const [Color(0xFF30D158), Color(0xFF00C7BE)],
-                  title: 'eclass',
-                  trailing: CupertinoSwitch(
-                    value: s.eclass,
-                    activeTrackColor: K.green,
-                    onChanged: (v) {
-                      HapticFeedback.lightImpact();
-                      s.setEclass(v);
-                    },
+                  title: 'e-class 마감 가져오기',
+                  subtitle: s.eclass
+                      ? '연결됨 · 눌러서 다시 가져오기'
+                      : '과제·퀴즈 마감을 할 일로',
+                  onTap: () => openEclassSheet(context),
+                ),
+              ],
+            ),
+            _Section(
+              header: '화면',
+              children: [
+                _Block(
+                  icon: CupertinoIcons.circle_righthalf_fill,
+                  colors: const [Color(0xFF5E5CE6), Color(0xFF302547)],
+                  title: '테마',
+                  child: _Segmented<AppTheme>(
+                    key: const Key('setting-theme'),
+                    value: s.theme,
+                    items: {for (final t in AppTheme.values) t: themeLabel(t)},
+                    onChanged: s.setTheme,
                   ),
                 ),
-                _Row(
-                  icon: CupertinoIcons.table_fill,
-                  colors: const [Color(0xFFFF375F), Color(0xFFBF5AF2)],
-                  title: '에브리타임',
-                  trailing: CupertinoSwitch(
-                    value: s.everytime,
-                    activeTrackColor: K.green,
-                    onChanged: (v) {
-                      HapticFeedback.lightImpact();
-                      s.setEverytime(v);
-                    },
-                  ),
+                const _Row(
+                  icon: CupertinoIcons.paintbrush_fill,
+                  colors: [Color(0xFF8E8E93), Color(0xFF636366)],
+                  title: '다크에서는 캐릭터 방도 밤이 됩니다',
+                  muted: true,
                 ),
               ],
             ),
@@ -120,7 +122,7 @@ class SettingsPage extends StatelessWidget {
               children: [
                 _Block(
                   icon: CupertinoIcons.hourglass,
-                  colors: const [Color(0xFFFF453A), Color(0xFFFF2D55)],
+                  colors: K.deleteColors,
                   title: '기한 없는 할 일 → 지연',
                   child: _Segmented<int>(
                     value: s.overdueDays,
@@ -215,7 +217,7 @@ class SettingsPage extends StatelessWidget {
       builder: (ctx) => Container(
         height: 300,
         padding: const EdgeInsets.only(top: 6),
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           color: K.card,
           borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
         ),
@@ -240,8 +242,13 @@ class SettingsPage extends StatelessWidget {
                   mode: CupertinoDatePickerMode.time,
                   use24hFormat: true,
                   minuteInterval: 5,
-                  initialDateTime: DateTime(2000, 1, 1, s.notifyTime.hour,
-                      s.notifyTime.minute - s.notifyTime.minute % 5),
+                  initialDateTime: DateTime(
+                    2000,
+                    1,
+                    1,
+                    s.notifyTime.hour,
+                    s.notifyTime.minute - s.notifyTime.minute % 5,
+                  ),
                   onDateTimeChanged: (d) {
                     HapticFeedback.selectionClick();
                     picked = TimeOfDay(hour: d.hour, minute: d.minute);
@@ -283,7 +290,8 @@ class SettingsPage extends StatelessWidget {
       context,
       '지움',
       icon: CupertinoIcons.trash_fill,
-      colors: const [Color(0xFFFF453A), Color(0xFFFF2D55)],
+      colors: K.deleteColors,
+      life: undoToastLife,
       undo: () => s.restoreAll(snapshot),
     );
   }
@@ -319,9 +327,13 @@ class _Section extends StatelessWidget {
               children: [
                 for (var i = 0; i < children.length; i++) ...[
                   if (i > 0)
-                    const Padding(
+                    Padding(
                       padding: EdgeInsets.only(left: 58),
-                      child: Divider(height: 0.5, thickness: 0.5, color: K.separator),
+                      child: Divider(
+                        height: 0.5,
+                        thickness: 0.5,
+                        color: K.separator,
+                      ),
                     ),
                   children[i],
                 ],
@@ -390,12 +402,17 @@ class _Row extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lead = leading ?? (icon == null ? null : _IconBox(icon: icon!, colors: colors));
+    final lead =
+        leading ??
+        (icon == null ? null : _IconBox(icon: icon!, colors: colors));
     final content = AnimatedOpacity(
-      duration: Motion.fast,
+      duration: Motion.press,
       opacity: enabled ? 1 : 0.4,
       child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: 14, vertical: leading != null ? 12 : 10),
+        padding: EdgeInsets.symmetric(
+          horizontal: 14,
+          vertical: leading != null ? 12 : 10,
+        ),
         child: Row(
           children: [
             if (lead != null) ...[lead, const SizedBox(width: 14)],
@@ -417,7 +434,9 @@ class _Row extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: leading != null
                               ? T.title3
-                              : T.body.copyWith(color: muted ? K.label3 : K.label),
+                              : T.body.copyWith(
+                                  color: muted ? K.label3 : K.label,
+                                ),
                         ),
                   if (subtitle != null) ...[
                     const SizedBox(height: 2),
@@ -433,9 +452,13 @@ class _Row extends StatelessWidget {
               ),
             ?trailing,
             if (chevron)
-              const Padding(
+              Padding(
                 padding: EdgeInsets.only(left: 6),
-                child: Icon(CupertinoIcons.chevron_right, size: 16, color: K.gray3),
+                child: Icon(
+                  CupertinoIcons.chevron_right,
+                  size: 16,
+                  color: K.gray3,
+                ),
               ),
           ],
         ),
@@ -465,7 +488,7 @@ class _Block extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedOpacity(
-      duration: Motion.fast,
+      duration: Motion.press,
       opacity: enabled ? 1 : 0.4,
       child: IgnorePointer(
         ignoring: !enabled,
@@ -492,7 +515,12 @@ class _Block extends StatelessWidget {
 }
 
 class _Segmented<V extends Object> extends StatelessWidget {
-  const _Segmented({required this.value, required this.items, required this.onChanged});
+  const _Segmented({
+    super.key,
+    required this.value,
+    required this.items,
+    required this.onChanged,
+  });
 
   final V value;
   final Map<V, String> items;
@@ -517,6 +545,8 @@ class _Segmented<V extends Object> extends StatelessWidget {
       );
     }
     return CupertinoSlidingSegmentedControl<V>(
+      thumbColor: K.card,
+      backgroundColor: K.fill,
       groupValue: value,
       onValueChanged: (v) {
         if (v == null) return;
@@ -547,7 +577,7 @@ class _Toggle extends StatelessWidget {
       onTap: onTap,
       scale: 0.88,
       child: AnimatedContainer(
-        duration: Motion.med,
+        duration: Motion.feedback,
         // 색·그라데이션을 보간하므로 1을 넘어 튀는 Motion.spring은 쓰지 않는다
         curve: Motion.out,
         padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
@@ -558,28 +588,31 @@ class _Toggle extends StatelessWidget {
         ),
         child: Text(
           text,
-          style: T.caption.copyWith(color: on ? Colors.white : K.label2),
+          style: T.caption.copyWith(color: on ? K.onBrand : K.label2),
         ),
       ),
     );
   }
 }
 
-
 /// 계정 행 (MP3) — 로그인 상태에 따라 문구가 바뀌고, 누르면 계정 화면
 class _AccountRow extends StatelessWidget {
   const _AccountRow();
 
   static Widget _avatar() => Container(
-        width: 52,
-        height: 52,
-        decoration: BoxDecoration(
-          gradient: K.brand,
-          shape: BoxShape.circle,
-          boxShadow: K.glow(K.indigo, a: 0.3, blur: 12),
-        ),
-        child: const Icon(CupertinoIcons.person_fill, color: Colors.white, size: 26),
-      );
+    width: 52,
+    height: 52,
+    decoration: BoxDecoration(
+      gradient: K.brand,
+      shape: BoxShape.circle,
+      boxShadow: K.glow(K.indigo, a: 0.3, blur: 12),
+    ),
+    child: Icon(
+      CupertinoIcons.person_fill,
+      color: K.onBrand,
+      size: 26,
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
