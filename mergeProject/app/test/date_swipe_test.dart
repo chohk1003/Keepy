@@ -21,7 +21,7 @@ void main() {
       );
     }
     await gesture.up(timeStamp: Duration(milliseconds: ms));
-    await advance(tester, 700);
+    await tester.pump();
   }
 
   testWidgets('톡 튕기면 72px 을 못 넘겨도 다음 날로 넘어간다', (tester) async {
@@ -44,6 +44,7 @@ void main() {
       isTrue,
       reason: '할 일이 있는 다음 날로 이동',
     );
+    await advance(tester, 700);
     expect(tester.takeException(), isNull);
   });
 
@@ -62,6 +63,7 @@ void main() {
     // 같은 40px 를 1.2초에 걸쳐 (약 33px/s) — 투사해도 임계값에 못 미친다
     await pull(tester, -40, 1200);
     expect(sameDay(state.selectedDay, today), isTrue);
+    await advance(tester, 700);
     expect(tester.takeException(), isNull);
   });
 }
