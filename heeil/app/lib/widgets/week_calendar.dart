@@ -285,9 +285,6 @@ class _DayCell extends StatelessWidget {
                 borderRadius: BorderRadius.circular(size * 0.3),
                 gradient: selected ? K.brand : null,
                 color: selected ? null : (fill ?? Colors.transparent),
-                boxShadow: selected
-                    ? K.glow(K.indigo, a: 0.4, blur: 12)
-                    : const [],
               ),
               child: Stack(
                 alignment: Alignment.center,
