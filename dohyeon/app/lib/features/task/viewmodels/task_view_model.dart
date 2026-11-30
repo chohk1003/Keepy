@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/models/task.dart';
 import '../../../core/repositories/shared_preferences_task_repository.dart';
 import '../../../core/repositories/task_repository.dart';
+import '../../../core/repositories/tree_growth_repository.dart';
 import '../../../core/services/firebase/firestore_task_repository.dart';
 import '../../auth/viewmodels/auth_view_model.dart';
 
@@ -78,9 +79,17 @@ class TaskViewModel {
     ),
   );
 
-  Future<void> toggle(Task task) => _repository.updateTask(
-    task.copyWith(isCompleted: !task.isCompleted, updatedAt: DateTime.now()),
-  );
+  Future<void> toggle(Task task) {
+    final updated = task.copyWith(
+      isCompleted: !task.isCompleted,
+      updatedAt: DateTime.now(),
+    );
+    final repository = _repository;
+    if (updated.isCompleted && repository is TreeGrowthRepository) {
+      return repository.completeTask(updated);
+    }
+    return repository.updateTask(updated);
+  }
 
   Future<void> delete(String id) => _repository.deleteTask(id);
 }
