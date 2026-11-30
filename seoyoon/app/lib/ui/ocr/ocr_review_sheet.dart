@@ -4,25 +4,28 @@ import 'package:flutter/services.dart';
 
 import '../../core/theme.dart';
 import '../../models/task.dart';
+import '../../services/ocr_service.dart';
 import '../widgets/basics.dart';
 
 /// 카메라 인식 결과 검토 (UI 설계서 08 / FR-14).
 ///
 /// 줄마다 하나의 후보. 글자를 직접 고칠 수 있고, 체크한 것만
 /// '선택한 N개 추가'로 한 번에 등록한다. 돌려주는 값은 등록할 제목들.
-Future<List<String>?> showOcrReview(BuildContext context, List<String> candidates) {
+/// [elapsed] 가 있으면 제목 위에 'N줄 · 0.00초' 로 인식 시간을 보여 준다 (MP4).
+Future<List<String>?> showOcrReview(BuildContext context, List<String> candidates, {Duration? elapsed}) {
   return showModalBottomSheet<List<String>>(
     context: context,
     isScrollControlled: true,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0x66000000),
-    builder: (_) => _OcrReview(candidates: candidates),
+    builder: (_) => _OcrReview(candidates: candidates, elapsed: elapsed),
   );
 }
 
 class _OcrReview extends StatefulWidget {
-  const _OcrReview({required this.candidates});
+  const _OcrReview({required this.candidates, this.elapsed});
   final List<String> candidates;
+  final Duration? elapsed;
 
   @override
   State<_OcrReview> createState() => _OcrReviewState();
@@ -57,7 +60,7 @@ class _OcrReviewState extends State<_OcrReview> {
         child: Container(
           decoration: BoxDecoration(
             color: KeepyColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           ),
           child: SafeArea(
             top: false,
@@ -74,7 +77,13 @@ class _OcrReviewState extends State<_OcrReview> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: <Widget>[
-                            Text('온디바이스 인식', style: KeepyText.footnote),
+                            Text(
+                              widget.elapsed == null
+                                  ? '온디바이스 인식'
+                                  : '온디바이스 인식 · ${OcrScan(widget.candidates, elapsed: widget.elapsed).summary}',
+                              key: const Key('ocr-meta'),
+                              style: KeepyText.footnote,
+                            ),
                             const SizedBox(height: 2),
                             Text('인식된 태스크', style: KeepyText.title),
                             const SizedBox(height: 4),
@@ -143,7 +152,7 @@ class _OcrReviewState extends State<_OcrReview> {
                   ),
                 ),
                 Padding(
-                  padding: EdgeInsets.only(top: 6, bottom: 8),
+                  padding: const EdgeInsets.only(top: 6, bottom: 8),
                   child: Text(
                     '원본 사진은 기기에도 서버에도 저장되지 않아요',
                     textAlign: TextAlign.center,

@@ -52,6 +52,12 @@ if (Test-Path $manifest) {
         Save-Text $manifest $m
         Write-Host "  + INTERNET permission (MP3 sync)"
     }
+    # MP4 권한 거부 안내: 카메라 권한을 선언해야 앱이 권한을 묻고, 거부하면 안내 대화상자가 뜬다
+    if ($m -notmatch "android.permission.CAMERA") {
+        $m = [regex]::Replace($m, "(<manifest[^>]*>)", "`$1`n    <uses-permission android:name=`"android.permission.CAMERA`"/>")
+        Save-Text $manifest $m
+        Write-Host "  + CAMERA permission (MP4 OCR)"
+    }
 }
 
 Write-Host "[3/4] iOS: camera/photo permission + platform 15.5" -ForegroundColor Cyan

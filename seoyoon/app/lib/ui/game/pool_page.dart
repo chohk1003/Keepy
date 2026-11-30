@@ -479,9 +479,9 @@ class _PoolPainter extends CustomPainter {
       c.drawRect(
         glass.outerRect,
         Paint()
-          ..shader = RadialGradient(
-            colors: const <Color>[Color(0xB3FFD678), Color(0x00FFD678)],
-            stops: const <double>[0.19, 1],
+          ..shader = const RadialGradient(
+            colors: <Color>[Color(0xB3FFD678), Color(0x00FFD678)],
+            stops: <double>[0.19, 1],
           ).createShader(Rect.fromCircle(center: Offset(sx, sy), radius: sr * 2.6)),
       );
     }
@@ -882,9 +882,9 @@ class _PoolPainter extends CustomPainter {
       c.drawRect(
         Offset.zero & g.size,
         Paint()
-          ..shader = RadialGradient(
-            colors: const <Color>[Color(0x8CFFD68C), Color(0x00FFD68C)],
-            stops: const <double>[0.06, 1],
+          ..shader = const RadialGradient(
+            colors: <Color>[Color(0x8CFFD68C), Color(0x00FFD68C)],
+            stops: <double>[0.06, 1],
           ).createShader(Rect.fromCircle(center: glowAt, radius: 170 * k)),
       );
     }

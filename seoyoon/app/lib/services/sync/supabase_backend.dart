@@ -134,7 +134,7 @@ class SupabaseBackend implements SyncBackend {
       if (token != null) 'Authorization': 'Bearer $token',
       'Content-Type': 'application/json',
       'Accept': 'application/json',
-      if (prefer != null) 'Prefer': prefer,
+      'Prefer': ?prefer,
     };
     final uri = Uri.parse('$_url$path');
     try {

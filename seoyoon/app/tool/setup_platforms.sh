@@ -43,6 +43,17 @@ open(path, "w", encoding="utf-8").write(s)
 PY
   echo "  + INTERNET permission (MP3 sync)"
 fi
+# MP4 권한 거부 안내: 카메라 권한을 선언해야 앱이 권한을 묻고, 거부하면 안내 대화상자가 뜬다
+if [ -f "$MANIFEST" ] && ! grep -q "android.permission.CAMERA" "$MANIFEST"; then
+  python3 - "$MANIFEST" <<'PY'
+import re, sys
+path = sys.argv[1]
+s = open(path, encoding="utf-8").read()
+s = re.sub(r"(<manifest[^>]*>)", r'\1\n    <uses-permission android:name="android.permission.CAMERA"/>', s, count=1)
+open(path, "w", encoding="utf-8").write(s)
+PY
+  echo "  + CAMERA permission (MP4 OCR)"
+fi
 
 echo "[3/4] iOS: camera/photo permission + platform 15.5"
 PLIST=ios/Runner/Info.plist

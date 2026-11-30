@@ -15,6 +15,7 @@ import '../widgets/basics.dart';
 import '../widgets/tag_manager_sheet.dart';
 import '../widgets/undo_toast.dart';
 import 'account_sheet.dart';
+import 'eclass_sheet.dart';
 
 /// 설정 화면 (UI 설계서 01 / 요구사항 3.2 '설정 및 완료 이벤트').
 class SettingsPage extends StatefulWidget {
@@ -86,7 +87,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
               ]),
 
               // 화면 모드 (v0.4) ------------------------------------------------
-              _GroupTitle('화면'),
+              const _GroupTitle('화면'),
               _Group(children: <Widget>[
                 _Row(
                   leading: Icon(
@@ -103,7 +104,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                   ),
                 ),
               ]),
-              _Footnote('시스템을 고르면 휴대폰의 다크 모드 설정을 따라가요.'),
+              const _Footnote('시스템을 고르면 휴대폰의 다크 모드 설정을 따라가요.'),
               const _GroupTitle('알림'),
               _Group(children: <Widget>[
                 _Row(
@@ -134,19 +135,18 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
                 _Row(
                   leading: const _ServiceIcon(letter: 'e', color: Color(0xFF2F6BFF)),
                   title: 'eclass',
-                  value: s.eclassConnected ? '연결됨' : '연결하기',
-                  valueHighlight: s.eclassConnected,
-                  onTap: () => change((c) => c.copyWith(eclassConnected: !c.eclassConnected)),
+                  value: s.eclassCalendarUrl.isNotEmpty ? '연결됨' : '연결하기',
+                  valueHighlight: s.eclassCalendarUrl.isNotEmpty,
+                  onTap: () => _openEclass(context),
                 ),
-                _Row(
-                  leading: const _ServiceIcon(letter: 'E', color: Color(0xFFFF3B30)),
+                const _Row(
+                  leading: _ServiceIcon(letter: 'E', color: Color(0xFFFF3B30)),
                   title: '에브리타임 시간표',
-                  value: s.everytimeConnected ? '연결됨' : '연결하기',
-                  valueHighlight: s.everytimeConnected,
-                  onTap: () => change((c) => c.copyWith(everytimeConnected: !c.everytimeConnected)),
+                  value: '준비 중',
+                  enabled: false,
                 ),
               ]),
-              const _Footnote('실제 일정 가져오기는 다음 단계에서 연결됩니다. 지금은 연결 상태만 저장돼요.'),
+              const _Footnote('eclass 는 캘린더 주소로 과제 마감을 가져와요. 에브리타임은 준비 중이에요.'),
 
               // 3. 날짜 화면 옵션 ---------------------------------------------
               const _GroupTitle('날짜 화면'),
@@ -268,6 +268,14 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
 
   // ------------------------------------------------------------ 시트·대화상자
 
+  /// 서비스 연동 — e-class 마감 가져오기 시트. 추가하면 토스트로 알린다.
+  Future<void> _openEclass(BuildContext context) async {
+    HapticFeedback.selectionClick();
+    final added = await showEclassSheet(context);
+    if (!mounted || added == null || added.isEmpty) return;
+    widget.toast.show('e-class 마감 ${added.length}개를 할 일로 가져왔어요');
+  }
+
   void _pickRemind(BuildContext context, SettingsStore store) {
     showCupertinoModalPopup<void>(
       context: context,
@@ -302,7 +310,7 @@ class _SettingsPageState extends State<SettingsPage> with AutomaticKeepAliveClie
         padding: const EdgeInsets.only(top: 6),
         decoration: BoxDecoration(
           color: KeepyColors.card,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
         ),
         child: SafeArea(
           top: false,
@@ -405,7 +413,7 @@ class _Group extends StatelessWidget {
     for (var i = 0; i < children.length; i++) {
       if (i > 0) {
         items.add(Padding(
-          padding: EdgeInsets.only(left: 16),
+          padding: const EdgeInsets.only(left: 16),
           child: Divider(height: 0.6, thickness: 0.6, color: KeepyColors.separator),
         ));
       }
@@ -463,7 +471,7 @@ class _Row extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) trailing!,
+          ?trailing,
           if (value != null)
             ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 170),
@@ -604,7 +612,7 @@ class _CompletionLog extends StatelessWidget {
     final recent = tasks.recentCompletions();
     if (recent.isEmpty) {
       return KeepyCard(
-        padding: EdgeInsets.symmetric(vertical: 22),
+        padding: const EdgeInsets.symmetric(vertical: 22),
         child: Center(child: Text('아직 완료한 할 일이 없어요', style: KeepyText.caption)),
       );
     }

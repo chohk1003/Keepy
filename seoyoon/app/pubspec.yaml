@@ -1,7 +1,7 @@
 name: keepy
 description: "Keepy(키피) — 제스처 중심 태스크 관리 앱 (#2109)"
 publish_to: "none"
-version: 0.7.0+7
+version: 0.8.0+9
 
 environment:
   # 팀 기준 SDK: Flutter stable 3.47.9 (docs/prompts_log.md #1)

@@ -390,6 +390,33 @@ class TaskStore extends ChangeNotifier {
     return added;
   }
 
+  /// 외부 일정 가져오기 (서비스 연동 · e-class): id 를 정해서 넣는다.
+  ///
+  /// 같은 id 가 이미 있으면 건너뛴다 — 사용자가 고친 제목·완료 상태를 덮지 않고,
+  /// 두 기기에서 같은 일정을 가져와도 동기화(MP3) 때 하나로 합쳐진다.
+  List<Task> addExternal(Iterable<({String id, String title, DateTime due, List<String> tags})> items) {
+    final now = _clock();
+    final base = _nextOrder;
+    final ids = <String>{for (final t in _tasks) t.id};
+    final added = <Task>[];
+    for (final item in items) {
+      if (!TitleRule.isValid(item.title) || !ids.add(item.id)) continue;
+      added.add(Task(
+        id: item.id,
+        title: TitleRule.normalize(item.title),
+        createdAt: now,
+        due: dateOnly(item.due),
+        tags: List<String>.unmodifiable(item.tags),
+        updatedAt: now,
+        order: base + added.length,
+      ));
+    }
+    if (added.isEmpty) return added;
+    _tasks = <Task>[..._tasks, ...added];
+    _commit();
+    return added;
+  }
+
   /// 완료 ↔ 미완료 (FR-03). 지연 중에 완료하면 '늦은 완료'로 남긴다.
   void toggle(String id) {
     final now = _clock();

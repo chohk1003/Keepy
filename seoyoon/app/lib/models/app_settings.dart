@@ -52,6 +52,9 @@ class AppSettings {
     this.remindMinutes = 9 * 60,
     this.eclassConnected = false,
     this.everytimeConnected = false,
+    this.eclassCalendarUrl = '',
+    this.eclassImportedUids = const <String>[],
+    this.eclassLastImport,
     this.calendarRows = 2,
     this.currentWeekRow = 1,
     this.completionStyle = CompletionStyle.bar,
@@ -75,6 +78,16 @@ class AppSettings {
   // 2. 외부 서비스 연동
   final bool eclassConnected;
   final bool everytimeConnected;
+
+  /// e-class 캘린더 내보내기 주소 (개인 토큰 포함 → 이 기기에만 저장, 동기화·Git 제외).
+  final String eclassCalendarUrl;
+
+  /// 이미 가져온 e-class 일정 UID — 다시 가져와도 중복되지 않고, 지운 할 일이 되살아나지 않게.
+  final List<String> eclassImportedUids;
+  final DateTime? eclassLastImport;
+
+  /// 기억해 둘 UID 최대 개수 (오래된 것부터 버림).
+  static const maxEclassUids = 500;
 
   // 3. 날짜 화면 옵션
   final int calendarRows; // {1,2,3,4}
@@ -120,6 +133,9 @@ class AppSettings {
     int? remindMinutes,
     bool? eclassConnected,
     bool? everytimeConnected,
+    String? eclassCalendarUrl,
+    List<String>? eclassImportedUids,
+    DateTime? eclassLastImport,
     int? calendarRows,
     int? currentWeekRow,
     CompletionStyle? completionStyle,
@@ -141,6 +157,9 @@ class AppSettings {
       remindMinutes: remindMinutes ?? this.remindMinutes,
       eclassConnected: eclassConnected ?? this.eclassConnected,
       everytimeConnected: everytimeConnected ?? this.everytimeConnected,
+      eclassCalendarUrl: eclassCalendarUrl ?? this.eclassCalendarUrl,
+      eclassImportedUids: eclassImportedUids ?? this.eclassImportedUids,
+      eclassLastImport: eclassLastImport ?? this.eclassLastImport,
       calendarRows: rows,
       currentWeekRow: (currentWeekRow ?? this.currentWeekRow).clamp(1, rows),
       completionStyle: completionStyle ?? this.completionStyle,
@@ -162,6 +181,9 @@ class AppSettings {
         'remindMinutes': remindMinutes,
         'eclassConnected': eclassConnected,
         'everytimeConnected': everytimeConnected,
+        'eclassCalendarUrl': eclassCalendarUrl,
+        'eclassImportedUids': eclassImportedUids,
+        'eclassLastImport': eclassLastImport?.toIso8601String(),
         'calendarRows': calendarRows,
         'currentWeekRow': currentWeekRow,
         'completionStyle': completionStyle.name,
@@ -183,6 +205,8 @@ class AppSettings {
     );
     final rawTags = json['tags'];
     final rawPixels = json['characterPixels'];
+    final rawUids = json['eclassImportedUids'];
+    final rawLast = json['eclassLastImport'];
     final pixels = rawPixels is List ? rawPixels.whereType<int>().toList() : null;
     T pick<T extends Enum>(List<T> values, Object? name, T fallback) =>
         values.firstWhere((v) => v.name == name, orElse: () => fallback);
@@ -194,6 +218,9 @@ class AppSettings {
       remindMinutes: json['remindMinutes'] as int?,
       eclassConnected: json['eclassConnected'] as bool?,
       everytimeConnected: json['everytimeConnected'] as bool?,
+      eclassCalendarUrl: json['eclassCalendarUrl'] as String?,
+      eclassImportedUids: rawUids is List ? rawUids.whereType<String>().toList() : null,
+      eclassLastImport: rawLast is String ? DateTime.tryParse(rawLast) : null,
       calendarRows: json['calendarRows'] as int?,
       currentWeekRow: json['currentWeekRow'] as int?,
       completionStyle: style,

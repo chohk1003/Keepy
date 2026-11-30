@@ -17,10 +17,10 @@ class OcrCapturePage extends StatefulWidget {
   final OcrService ocr;
   final ImagePicker? picker;
 
-  /// 후보 목록을 돌려준다. 취소하면 null.
-  static Future<List<String>?> open(BuildContext context, OcrService ocr) {
-    return Navigator.of(context).push<List<String>>(
-      PageRouteBuilder<List<String>>(
+  /// 후보 목록과 인식 시간을 돌려준다. 취소하면 null.
+  static Future<OcrScan?> open(BuildContext context, OcrService ocr) {
+    return Navigator.of(context).push<OcrScan>(
+      PageRouteBuilder<OcrScan>(
         opaque: true,
         transitionDuration: const Duration(milliseconds: 260),
         reverseTransitionDuration: const Duration(milliseconds: 200),
@@ -57,13 +57,17 @@ class _OcrCapturePageState extends State<OcrCapturePage> {
       final file = await _picker.pickImage(source: source, maxWidth: 2000, imageQuality: 90);
       if (file == null) return;
       path = file.path;
+      // MP4 처리 시간: 사진을 받은 뒤 기기 안 인식이 끝날 때까지 (촬영 화면에 머문 시간은 빼고)
+      final watch = Stopwatch()..start();
       final lines = await widget.ocr.recognizeLines(file.path);
+      watch.stop();
+      debugPrint('[Keepy OCR] ${lines.length}줄 · ${watch.elapsedMilliseconds}ms');
       if (!mounted) return;
       if (lines.isEmpty) {
         _showMessage('글자를 찾지 못했어요', '메모가 프레임 안에 잘 보이도록 다시 찍어 주세요.');
         return;
       }
-      Navigator.pop(context, lines);
+      Navigator.pop(context, OcrScan(lines, elapsed: watch.elapsed));
     } on PlatformException catch (e) {
       if (!mounted) return;
       if (e.code.contains('access_denied') || e.code.contains('permission')) {
@@ -120,7 +124,7 @@ class _OcrCapturePageState extends State<OcrCapturePage> {
     if (!mounted || result == null) return;
     final lines = splitCandidates(result);
     if (lines.isEmpty) return;
-    Navigator.pop(context, lines);
+    Navigator.pop(context, OcrScan(lines));
   }
 
   void _showMessage(String title, String message) {

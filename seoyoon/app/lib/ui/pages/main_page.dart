@@ -164,7 +164,7 @@ class _MainPageState extends State<MainPage> with AutomaticKeepAliveClientMixin 
             ),
             if (_editing)
               Padding(
-                padding: EdgeInsets.only(top: 10),
+                padding: const EdgeInsets.only(top: 10),
                 child: Text('오른쪽 손잡이(≡)를 끌어 순서를 바꿔요', style: KeepyText.footnote),
               ),
           ];

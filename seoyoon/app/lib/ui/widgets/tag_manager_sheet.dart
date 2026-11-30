@@ -138,7 +138,7 @@ class _TagManager extends StatelessWidget {
         return Container(
           decoration: BoxDecoration(
             color: KeepyColors.background,
-            borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
           ),
           child: SafeArea(
             top: false,
@@ -158,8 +158,8 @@ class _TagManager extends StatelessWidget {
                   const SizedBox(height: 14),
                   Row(
                     children: <Widget>[
-                      Icon(CupertinoIcons.gear_alt, size: 19, color: KeepyColors.blue),
-                      SizedBox(width: 8),
+                      const Icon(CupertinoIcons.gear_alt, size: 19, color: KeepyColors.blue),
+                      const SizedBox(width: 8),
                       Text('태그 관리', style: KeepyText.title),
                     ],
                   ),

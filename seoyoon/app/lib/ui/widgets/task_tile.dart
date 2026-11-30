@@ -65,7 +65,7 @@ class TaskTile extends StatefulWidget {
   final int? reorderIndex;
 
   /// 당기는 거리에 따라 고를 수 있는 날짜 (오늘 기준 +N일).
-  /// 1~7일 전부로 바꾸려면 <int>[1, 2, 3, 4, 5, 6, 7] 로 고치면 된다.
+  /// 1~7일 전부로 바꾸려면 `<int>[1, 2, 3, 4, 5, 6, 7]` 로 고치면 된다.
   static const dateStops = <int>[1, 2, 7];
 
   @override

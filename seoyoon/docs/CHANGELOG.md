@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.8.0 — 2026-11-30 · 서비스 연동 (e-class)
+
+- 설정 > 서비스 연동 > eclass: e-class(Moodle) 캘린더 내보내기 주소(.ics)를 붙여넣어 **과제·퀴즈 마감을 할 일로 가져오기** — 학번·비밀번호 없이
+- 오늘부터 60일 안의 새 마감을 체크 목록으로 보여 주고 '선택한 N개 추가' (제목 `[강좌] 일정`, 기한 = 마감일, 자정 마감은 전날, 태그 '과제')
+- 가져온 일정 UID 를 기기에 기억(최대 500개)해 중복·되살아남 방지, 할 일 id 를 UID 에서 만들어 두 기기 동기화 때 하나로 합쳐짐
+- PC 웹은 학교 서버가 직접 요청을 막아 '.ics 내용 붙여넣기' 로 대신, '연결 해제'
+- 에브리타임 시간표: 공식 API·내보내기가 없어 '준비 중' 으로 표시 (가짜 '연결됨' 저장 제거)
+- 추가: `services/eclass/ical.dart`, `services/eclass/eclass_import.dart`, `ui/pages/eclass_sheet.dart`, `TaskStore.addExternal`, 설정 `eclassCalendarUrl`·`eclassImportedUids`·`eclassLastImport`
+- 테스트 62개 (`eclass_import_test.dart` 6개)
+- MP3 실서버 확인: Supabase 무료 프로젝트로 휴대폰(Android)·PC Chrome 두 기기 동기화, 오프라인 작성 → 복귀 반영 (README 6절)
+
+## 0.7.1 — 2026-11-30 · 4단계(MP4) 마무리
+
+- OCR 처리 시간 측정: 사진을 받은 뒤 기기 안 인식이 끝날 때까지 `Stopwatch` 로 재서 검토 시트 위쪽에 `온디바이스 인식 · N줄 · 0.00초` 로 표시, `flutter run` 로그에 `[Keepy OCR] N줄 · 000ms` 출력
+- `OcrScan`(후보 줄 + 처리 시간) 추가 — `OcrCapturePage.open` 이 돌려주는 값, `showOcrReview(..., elapsed:)`
+- README 3-5절을 4단계 기준(인식 라이브러리·검토 UI 흐름·프라이버시·권한 안내·측정 방법·측정 표)으로 보강, 6절에 MP4 기준 추가
+- 테스트 56개 (인식 시간 요약, 검토 화면 시간 표시)
+- Android 카메라 권한(`CAMERA`) 선언을 설정 스크립트(`tool/setup_platforms.ps1`·`.sh`)에 추가 — 선언이 없으면 앱 권한 목록에 카메라가 없어 거부 안내를 확인할 수 없었음 (실기기에서 발견)
+
 ## 0.7.0 — 2026-11-23 · POOL PARTY · 오늘 통계 · 일별 완료 막대
 
 **POOL PARTY** (옛 미니게임 '계단 오르기' 를 교체, 기본 켜짐)

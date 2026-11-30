@@ -82,7 +82,7 @@ class _TaskEditorState extends State<_TaskEditor> {
       child: Container(
         decoration: BoxDecoration(
           color: KeepyColors.background,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
         ),
         child: SafeArea(
           top: false,
