@@ -1,11 +1,16 @@
+import 'dart:math' as math;
+
 import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 
 import '../models/task.dart';
 import '../state/app_state.dart';
 import '../theme.dart';
 import '../util/dates.dart';
+import '../util/swipe_feel.dart';
 import '../widgets/diff_sliver_list.dart';
 import '../widgets/empty_state.dart';
 import '../widgets/fx.dart';
@@ -28,9 +33,22 @@ class DatePage extends StatefulWidget {
 class _DatePageState extends State<DatePage>
     with SingleTickerProviderStateMixin {
   /// 목록 끝을 넘어 끌린 거리가 이 값을 넘어야 이동
+  /// (놓을 때는 투사한 거리로 본다 — [_commit])
   static const _threshold = 72.0;
 
+  /// 좌우로 미는 곳들과 같은 느낌을 쓴다 (`util/swipe_feel.dart`)
+  static const _feel = SwipeFeel.mine;
+
   bool _pointerDown = false;
+
+  /// 지금 목록 끝을 넘어선 거리 (+면 아래쪽으로 넘김)
+  double _over = 0;
+
+  /// 손을 뗄 때의 세로 속도 (px/s)
+  double _endVelocity = 0;
+
+  /// 손가락 속도를 직접 잰다 (스크롤이 알려 주는 시점은 너무 늦다)
+  VelocityTracker? _tracker;
 
   bool _armed = false;
 
@@ -54,12 +72,28 @@ class _DatePageState extends State<DatePage>
     super.dispose();
   }
 
+  /// 스프링으로 [target](0 또는 1)까지. [velocity] 는 초당 진행도
+  TickerFuture _springTo(double target, double velocity) {
+    _t.value = _peek;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _t.value = target;
+      return TickerFuture.complete();
+    }
+    return _t.animateWith(
+      SpringSimulation(_feel.spring, _peek, target, velocity),
+    );
+  }
+
   /// 제목을 [to]로 마저 넘기고, 끝나면 [then] 실행
-  void _finishTitle(DateTime to, int dir, {VoidCallback? then}) {
+  void _finishTitle(
+    DateTime to,
+    int dir, {
+    VoidCallback? then,
+    double velocity = 0,
+  }) {
     _peekDay = to;
     _peekDir = dir;
-    _t.value = _peek;
-    _t.animateTo(1, curve: Curves.easeOutCubic).whenComplete(() {
+    _springTo(1, velocity).whenComplete(() {
       if (!mounted) return;
       then?.call();
       setState(() {
@@ -86,6 +120,7 @@ class _DatePageState extends State<DatePage>
       armed ? HapticFeedback.mediumImpact() : HapticFeedback.selectionClick();
     }
     setState(() {
+      _over = over;
       _armed = armed;
       _peekDay = target;
       _peekDir = dir;
@@ -97,22 +132,40 @@ class _DatePageState extends State<DatePage>
     return false;
   }
 
-  void _onRelease(AppState s) {
+  /// 손을 뗄 때. 속도는 [_tracker] 가 직접 잰 값이다 —
+  /// 스크롤의 `ScrollEndNotification` 은 되튐이 끝난 뒤에야 와서 쓸 수 없다.
+  void _onRelease(AppState s, double velocity) {
     if (!_pointerDown) return;
     _pointerDown = false;
+    _endVelocity = velocity;
+    _commit(s);
+  }
+
+  /// 놓았을 때 — 끌린 거리가 아니라 **투사한 거리**로 넘길지 정한다.
+  /// 톡 튕기면 72px 을 못 넘겨도 넘어가고, 끌다 멈춰서 놓으면 제자리다.
+  void _commit(AppState s) {
     final target = _peekDay;
-    if (_armed && target != null) {
+    // 넘기려는 방향으로 미는 속도를 양수로 (아래로 넘김 = 손가락은 위로)
+    final push = _over > 0 ? -_endVelocity : _endVelocity;
+    final projected = _over.abs() + _feel.projectFromSeconds(math.max(0, push));
+    final go = target != null && projected >= _threshold;
+    if (go) {
       HapticFeedback.lightImpact();
       _dir = _peekDir;
-      _finishTitle(target, _peekDir, then: () => s.selectDay(target));
+      _finishTitle(
+        target,
+        _peekDir,
+        then: () => s.selectDay(target),
+        velocity: push.abs() / _threshold,
+      );
     } else if (_peek > 0) {
-      // 임계값 전이면 되돌아감
-      _t.value = _peek;
-      _t.animateTo(0, curve: Curves.easeOutCubic).whenComplete(() {
+      _springTo(0, 0).whenComplete(() {
         if (mounted) setState(() => _peekDay = null);
       });
     }
     _armed = false;
+    _over = 0;
+    _endVelocity = 0;
   }
 
   @override
@@ -167,11 +220,19 @@ class _DatePageState extends State<DatePage>
               child: Padding(
                 padding: EdgeInsets.only(bottom: bottom + QuickInputBar.height),
                 child: Listener(
-                  onPointerDown: (_) => _pointerDown = true,
-                  onPointerUp: (_) => _onRelease(s),
-                  onPointerCancel: (_) => _onRelease(s),
+                  onPointerDown: (e) {
+                    _pointerDown = true;
+                    _tracker = VelocityTracker.withKind(e.kind);
+                  },
+                  onPointerMove: (e) =>
+                      _tracker?.addPosition(e.timeStamp, e.position),
+                  onPointerUp: (_) => _onRelease(
+                    s,
+                    _tracker?.getVelocity().pixelsPerSecond.dy ?? 0,
+                  ),
+                  onPointerCancel: (_) => _onRelease(s, 0),
                   onPointerPanZoomStart: (_) => _pointerDown = true,
-                  onPointerPanZoomEnd: (_) => _onRelease(s),
+                  onPointerPanZoomEnd: (_) => _onRelease(s, 0),
                   child: NotificationListener<ScrollNotification>(
                     onNotification: (n) => _onScroll(n, s),
                     child: ClipRect(
