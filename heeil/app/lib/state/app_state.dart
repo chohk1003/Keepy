@@ -160,11 +160,81 @@ class AppState extends ChangeNotifier {
   Iterable<Task> get _live => _tasks.where((t) => !t.deleted);
 
   List<Task> get tasks => List.unmodifiable(_live);
-  List<Task> get todo => sortByDate(_live.where((t) => !t.done));
-  List<Task> get done => sortByDate(_live.where((t) => t.done));
+
+  /// 지운 것(tombstone)까지 포함한 id — 가져오기가 같은 일정을 되살리지 않게
+  Iterable<String> get rawTaskIds => _tasks.map((t) => t.id);
+  List<Task> get todo => _sorted(_live.where((t) => !t.done));
+  List<Task> get done => _sorted(_live.where((t) => t.done));
 
   List<Task> ofStatus(TaskStatus st) =>
-      sortByDate(_live.where((t) => statusOf(t) == st));
+      _sorted(_live.where((t) => statusOf(t) == st));
+
+  /// 직접 끌어서 정한 순서 (할 일 id → 자리값).
+  ///
+  /// **이 기기에만 저장한다.** 설정과 같은 자리에 두므로 Firestore 로 올라가지
+  /// 않는다 — 순서만 바꿨는데 다른 기기의 제목 수정을 덮어쓰는 일을 피하려는 것.
+  final Map<String, double> manualOrder = {};
+
+  /// 날짜순(기본) 위에 직접 정한 순서를 덮어쓴다.
+  ///
+  /// 한 번도 안 바꿨으면 [sortByDate] 그대로다. 바꾼 뒤에는 자리값이 있는
+  /// 항목이 그 순서로, 없는 항목(그 뒤 새로 추가한 것)은 날짜순으로 뒤에 붙는다.
+  List<Task> _sorted(Iterable<Task> list) {
+    final out = sortByDate(list);
+    if (manualOrder.isEmpty) return out;
+    // List.sort 는 안정 정렬이 아니라서 원래 자리를 기억해 둔다
+    final was = {for (var i = 0; i < out.length; i++) out[i].id: i};
+    out.sort((a, b) {
+      final ao = manualOrder[a.id], bo = manualOrder[b.id];
+      if (ao != null && bo != null && ao != bo) return ao.compareTo(bo);
+      if (ao == null && bo != null) return 1;
+      if (ao != null && bo == null) return -1;
+      return was[a.id]!.compareTo(was[b.id]!);
+    });
+    return out;
+  }
+
+  /// 처음 순서를 바꿀 때 지금 보이는 차례를 그대로 자리값으로 굳힌다.
+  void _seedOrder() {
+    if (manualOrder.isNotEmpty) return;
+    var i = 0.0;
+    for (final t in sortByDate(_live)) {
+      manualOrder[t.id] = i++;
+    }
+  }
+
+  /// 한 구역 안에서 끌어 순서 바꾸기 (서윤님 `TaskStore.reorder` 규칙).
+  ///
+  /// [ids] 는 그 구역에 보이는 순서 그대로의 id 목록. 그 구역이 쓰던 자리값을
+  /// 새 차례대로 다시 나눠 주므로 다른 구역은 영향이 없다.
+  ///
+  /// [newIndex] 는 **옮긴 뒤 자리**다 (`SliverReorderableList.onReorderItem`이
+  /// 주는 값 그대로 — 예전 `onReorder`처럼 1을 빼지 않는다).
+  void reorder(List<String> ids, int oldIndex, int newIndex) {
+    if (oldIndex < 0 || oldIndex >= ids.length) return;
+    final target = newIndex.clamp(0, ids.length - 1);
+    if (target == oldIndex) return;
+    _seedOrder();
+
+    final moved = List<String>.of(ids);
+    moved.insert(target, moved.removeAt(oldIndex));
+    final slots = [for (final id in ids) manualOrder[id] ?? 0.0]..sort();
+    // 같은 값이 있으면 구분되도록 살짝 벌린다
+    for (var k = 1; k < slots.length; k++) {
+      if (slots[k] <= slots[k - 1]) slots[k] = slots[k - 1] + 0.001;
+    }
+    for (var k = 0; k < moved.length; k++) {
+      manualOrder[moved[k]] = slots[k];
+    }
+    notifyListeners();
+  }
+
+  /// 직접 정한 순서를 모두 버리고 날짜순으로 되돌린다.
+  void clearManualOrder() {
+    if (manualOrder.isEmpty) return;
+    manualOrder.clear();
+    notifyListeners();
+  }
 
   /// 날짜순: 기한 빠른 순 → 기한 없는 항목은 뒤 → 같은 날은 만든 순
   static List<Task> sortByDate(Iterable<Task> list) {
@@ -247,18 +317,59 @@ class AppState extends ChangeNotifier {
   /// 제목 최대 길이 (입력 바와 같은 규칙, CST-03)
   static const maxTitle = 100;
 
-  int addAll(Iterable<String> titles, {DateTime? due}) {
+  /// OCR 경로에도 입력 바와 같은 1~100자 규칙 적용 (넘치면 자름, CST-03).
+  /// 쓸 수 없는 제목이면 null.
+  static String? _normalizeTitle(String raw) {
+    var s = raw.trim();
+    if (s.isEmpty) return null;
+    if (s.characters.length > maxTitle) {
+      s = s.characters.take(maxTitle).toString().trimRight();
+    }
+    return s.isEmpty ? null : s;
+  }
+
+  int addAll(Iterable<String> titles, {DateTime? due}) =>
+      addEach([for (final t in titles) (title: t, due: due)]);
+
+  /// 후보마다 다른 기한을 받는 일괄 추가 (MP4 검토 화면).
+  ///
+  /// 제목 규칙은 [addAll]과 같다. 빈 제목은 건너뛰고, **실제로 추가한 개수**를
+  /// 돌려준다 — 검토 화면이 "N개 추가"와 건너뛴 수를 안내하는 데 쓴다.
+  int addEach(Iterable<({String title, DateTime? due})> items) {
     var n = 0;
-    for (final title in titles) {
-      var s = title.trim();
-      if (s.isEmpty) continue;
-      // OCR 경로에도 입력 바와 같은 1~100자 규칙 적용 (넘치면 자름)
-      if (s.characters.length > maxTitle) {
-        s = s.characters.take(maxTitle).toString().trimRight();
-      }
+    for (final item in items) {
+      final s = _normalizeTitle(item.title);
+      if (s == null) continue;
+      final d = item.due;
       _tasks.insert(
         n,
-        Task(id: _nextId(), title: s, due: due == null ? null : dayOf(due)),
+        Task(id: _nextId(), title: s, due: d == null ? null : dayOf(d)),
+      );
+      n++;
+    }
+    if (n > 0) notifyListeners();
+    return n;
+  }
+
+  /// 바깥에서 가져온 할 일 (e-class 마감).
+  ///
+  /// id 를 밖에서 정한다 — 같은 일정은 늘 같은 id 라서 다시 가져와도 겹치지 않고,
+  /// 지운 것(tombstone)도 되살아나지 않는다. 두 기기에서 가져와도 동기화 때 합쳐진다.
+  int addImported(Iterable<({String id, String title, DateTime? due})> items) {
+    final known = {for (final t in _tasks) t.id};
+    var n = 0;
+    for (final item in items) {
+      if (!known.add(item.id)) continue;
+      final s = _normalizeTitle(item.title);
+      if (s == null) continue;
+      final d = item.due;
+      _tasks.insert(
+        n,
+        Task(
+          id: item.id,
+          title: s,
+          due: d == null ? null : dayOf(d),
+        ),
       );
       n++;
     }
@@ -549,6 +660,32 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 달력을 한 달 전체로 펼친 상태 (서윤님 구현).
+  ///
+  /// **저장하지 않는다** — 앱은 늘 접힌 주 보기로 연다. 6행 달력이 뜬 채로
+  /// 시작하면 목록이 좁아 매번 접어야 한다.
+  bool monthView = false;
+
+  /// 월 보기에서 보고 있는 달 (그 달 1일). 주 보기에서는 뜻이 없다.
+  DateTime monthAnchor = monthStart(DateTime.now());
+
+  void toggleMonthView() {
+    monthView = !monthView;
+    if (monthView) {
+      monthAnchor = monthStart(selectedDay);
+      notifyListeners();
+      return;
+    }
+    // 접을 때는 고른 날이 보이도록 주를 맞춘다 (다른 달에서 골랐을 수 있다)
+    selectDay(selectedDay);
+  }
+
+  void shiftMonth(int d) {
+    if (d == 0) return;
+    monthAnchor = DateTime(monthAnchor.year, monthAnchor.month + d);
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- 설정
   /// 화이트·다크 — 기본은 기기 설정을 따른다 (테마는 캐릭터 배경까지 바꾼다)
   AppTheme theme = AppTheme.system;
@@ -558,8 +695,11 @@ class AppState extends ChangeNotifier {
   bool notify = true;
   final Set<int> remindDays = {0};
   TimeOfDay notifyTime = const TimeOfDay(hour: 9, minute: 0);
+  /// e-class 연동을 켰는지 (주소가 있으면 켜진 것)
   bool eclass = false;
-  bool everytime = false;
+
+  /// e-class 캘린더 내보내기 주소. 개인 토큰이 들어 있어 **이 기기에만** 둔다.
+  String eclassUrl = '';
 
   void setCalendarRows(int r) {
     calendarRows = r;
@@ -597,13 +737,9 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  void setEclass(bool v) {
-    eclass = v;
-    notifyListeners();
-  }
-
-  void setEverytime(bool v) {
-    everytime = v;
+  void setEclassUrl(String v) {
+    eclassUrl = v.trim();
+    eclass = eclassUrl.isNotEmpty;
     notifyListeners();
   }
 
@@ -640,8 +776,9 @@ class AppState extends ChangeNotifier {
     'remindDays': remindDays.toList(),
     'notifyTime': '${notifyTime.hour}:${notifyTime.minute}',
     'eclass': eclass,
-    'everytime': everytime,
+    'eclassUrl': eclassUrl,
     'overdueDays': overdueDays,
+    'order': {for (final e in manualOrder.entries) e.key: e.value},
     'dayGoals': {for (final e in dayGoals.entries) e.key: e.value.toJson()},
     'unlockedRewards': unlockedRewards.toList(),
   };
@@ -674,6 +811,15 @@ class AppState extends ChangeNotifier {
     }
     final rewards = m['unlockedRewards'];
     if (rewards is List) unlockedRewards.addAll(rewards.whereType<String>());
+    final order = m['order'];
+    if (order is Map) {
+      for (final e in order.entries) {
+        final v = e.value;
+        if (e.key is String && v is num) {
+          manualOrder[e.key as String] = v.toDouble();
+        }
+      }
+    }
     theme = AppTheme.values.firstWhere(
       (e) => e.name == m['theme'],
       orElse: () => AppTheme.system,
@@ -698,8 +844,8 @@ class AppState extends ChangeNotifier {
         minute: int.tryParse(nt[1]) ?? 0,
       );
     }
-    eclass = m['eclass'] as bool? ?? false;
-    everytime = m['everytime'] as bool? ?? false;
+    eclassUrl = m['eclassUrl'] as String? ?? '';
+    eclass = eclassUrl.isNotEmpty;
     overdueDays = m['overdueDays'] as int? ?? 3;
   }
 

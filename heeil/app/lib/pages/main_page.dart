@@ -25,6 +25,32 @@ class _MainPageState extends State<MainPage> {
   /// '완료' 섹션 접기 (서윤님 구현의 완료한 일 머리)
   bool _doneOpen = true;
 
+  /// 순서 편집 모드 — 켜면 스와이프 대신 손잡이로 끌어 옮긴다
+  bool _editing = false;
+
+  /// 구역 하나. 편집 중에는 끌어 옮길 수 있는 목록으로 바꾼다.
+  ///
+  /// 자리값은 구역 안에서만 다시 나눠지므로 다른 구역은 영향이 없다.
+  Widget _sectionSliver(AppState s, List<Task> items) {
+    if (!_editing) {
+      return DiffSliverList<Task>(
+        items: items,
+        idOf: (t) => t.id,
+        itemBuilder: buildTaskTile,
+      );
+    }
+    final ids = [for (final t in items) t.id];
+    return SliverReorderableList(
+      itemCount: items.length,
+      onReorderItem: (from, to) {
+        HapticFeedback.mediumImpact();
+        s.reorder(ids, from, to);
+      },
+      itemBuilder: (context, i) =>
+          _EditTile(key: ValueKey(items[i].id), task: items[i], index: i),
+    );
+  }
+
   void _clearDone(AppState s) async {
     final ok = await showCupertinoDialog<bool>(
       context: context,
@@ -85,27 +111,29 @@ class _MainPageState extends State<MainPage> {
               SliverToBoxAdapter(child: _TodaySummary(state: s)),
               SliverToBoxAdapter(child: _FilterTabs(state: s)),
               SliverToBoxAdapter(
+                child: _EditBar(
+                  editing: _editing,
+                  canReset: s.manualOrder.isNotEmpty,
+                  onToggle: () {
+                    HapticFeedback.selectionClick();
+                    setState(() => _editing = !_editing);
+                  },
+                  onReset: () {
+                    HapticFeedback.selectionClick();
+                    s.clearManualOrder();
+                  },
+                ),
+              ),
+              SliverToBoxAdapter(
                 child: SectionHeader('지연', overdue.length, color: K.orange),
               ),
-              DiffSliverList<Task>(
-                items: overdue,
-                idOf: (t) => t.id,
-                itemBuilder: buildTaskTile,
-              ),
+              _sectionSliver(s, overdue),
               SliverToBoxAdapter(child: SectionHeader('할 일', pending.length)),
-              DiffSliverList<Task>(
-                items: pending,
-                idOf: (t) => t.id,
-                itemBuilder: buildTaskTile,
-              ),
+              _sectionSliver(s, pending),
               SliverToBoxAdapter(
                 child: SectionHeader('늦은 완료', late.length, color: K.lateInk),
               ),
-              DiffSliverList<Task>(
-                items: late,
-                idOf: (t) => t.id,
-                itemBuilder: buildTaskTile,
-              ),
+              _sectionSliver(s, late),
               SliverToBoxAdapter(
                 child: SectionHeader(
                   '완료',
@@ -151,11 +179,7 @@ class _MainPageState extends State<MainPage> {
                   ),
                 ),
               ),
-              DiffSliverList<Task>(
-                items: _doneOpen ? doneOk : none,
-                idOf: (t) => t.id,
-                itemBuilder: buildTaskTile,
-              ),
+              _sectionSliver(s, _doneOpen ? doneOk : none),
               if (empty)
                 SliverFillRemaining(
                   hasScrollBody: false,
@@ -194,6 +218,125 @@ class _MainPageState extends State<MainPage> {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 순서 편집 켜고 끄기 (서윤님 v0.3 편집 모드)
+class _EditBar extends StatelessWidget {
+  const _EditBar({
+    required this.editing,
+    required this.canReset,
+    required this.onToggle,
+    required this.onReset,
+  });
+
+  final bool editing;
+  final bool canReset;
+  final VoidCallback onToggle;
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 8, 16, 0),
+      child: Row(
+        children: [
+          if (editing)
+            Expanded(
+              child: Text('손잡이를 끌어 순서를 바꿔요', style: T.caption),
+            )
+          else
+            const Spacer(),
+          if (editing && canReset)
+            GestureDetector(
+              key: const Key('order-reset'),
+              behavior: HitTestBehavior.opaque,
+              onTap: onReset,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                child: Text(
+                  '날짜순으로',
+                  style: T.caption.copyWith(
+                    color: K.label2,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          GestureDetector(
+            key: const Key('edit-toggle'),
+            behavior: HitTestBehavior.opaque,
+            onTap: onToggle,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+              child: Text(
+                editing ? '완료' : '순서 편집',
+                style: T.caption.copyWith(
+                  color: K.blue,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 편집 중에 보이는 줄 — 스와이프 제스처 없이 손잡이만 있다
+class _EditTile extends StatelessWidget {
+  const _EditTile({
+    super.key,
+    required this.task,
+    required this.index,
+  });
+
+  final Task task;
+  final int index;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      child: Container(
+        decoration: BoxDecoration(
+          color: K.card,
+          borderRadius: BorderRadius.circular(K.radiusCard),
+          border: Border.all(color: K.hairline, width: 0.8),
+        ),
+        padding: const EdgeInsets.fromLTRB(16, 14, 8, 14),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                task.title,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: T.headline.copyWith(
+                  color: task.done ? K.label3 : K.label,
+                ),
+              ),
+            ),
+            if (task.due != null) ...[
+              Text(dueLabel(task.due!), style: T.caption),
+              const SizedBox(width: 10),
+            ],
+            ReorderableDragStartListener(
+              index: index,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Icon(
+                  CupertinoIcons.line_horizontal_3,
+                  size: 18,
+                  color: K.label3,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

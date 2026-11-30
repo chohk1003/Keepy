@@ -16,6 +16,16 @@ DateTime addDays(DateTime d, int n) => DateTime(d.year, d.month, d.day + n);
 /// 일요일 시작 주의 첫날
 DateTime weekStart(DateTime d) => addDays(dayOf(d), -(d.weekday % 7));
 
+/// 그 달 1일
+DateTime monthStart(DateTime d) => DateTime(d.year, d.month);
+
+/// 그 달을 일요일 시작 격자에 담으려면 몇 줄이 필요한지 (4~6)
+int monthRows(DateTime month) {
+  final first = weekStart(monthStart(month));
+  final last = DateTime(month.year, month.month + 1, 0);
+  return dayDiff(first, last) ~/ 7 + 1;
+}
+
 const weekdayKo = ['월', '화', '수', '목', '금', '토', '일'];
 const weekdayLongKo = ['월요일', '화요일', '수요일', '목요일', '금요일', '토요일', '일요일'];
 const weekHeaderKo = ['일', '월', '화', '수', '목', '금', '토'];

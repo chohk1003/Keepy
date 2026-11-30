@@ -123,3 +123,29 @@ class DoneEvent {
     DateTime.parse(j['at'] as String),
   );
 }
+
+/// 할 일 제목 규칙 한 곳 (CST-03, 서윤님 `TitleRule`).
+///
+/// 입력 바·OCR 일괄 추가·e-class 가져오기가 같은 규칙을 쓴다.
+class TitleRule {
+  TitleRule._();
+
+  static const maxLength = 100;
+
+  /// 앞뒤 공백을 떼고 연속 공백은 한 칸으로.
+  static String normalize(String raw) =>
+      raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+
+  static bool isValid(String raw) {
+    final t = normalize(raw);
+    return t.isNotEmpty && t.length <= maxLength;
+  }
+
+  /// 왜 쓸 수 없는지. 문제없으면 null.
+  static String? errorOf(String raw) {
+    final t = normalize(raw);
+    if (t.isEmpty) return '할 일을 한 글자 이상 입력해 주세요';
+    if (t.length > maxLength) return '$maxLength자 이하로 입력해 주세요';
+    return null;
+  }
+}

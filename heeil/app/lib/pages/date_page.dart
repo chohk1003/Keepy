@@ -64,7 +64,7 @@ class _DatePageState extends State<DatePage>
   late final AnimationController _t = AnimationController(
     vsync: this,
     duration: Motion.navigation,
-  )..addListener(() => setState(() => _peek = _t.value));
+  );
 
   @override
   void dispose() {
@@ -84,18 +84,12 @@ class _DatePageState extends State<DatePage>
     );
   }
 
-  /// 제목을 [to]로 마저 넘기고, 끝나면 [then] 실행
-  void _finishTitle(
-    DateTime to,
-    int dir, {
-    VoidCallback? then,
-    double velocity = 0,
-  }) {
+  /// 제목을 [to]로 마저 넘긴다.
+  void _finishTitle(DateTime to, int dir, {double velocity = 0}) {
     _peekDay = to;
     _peekDir = dir;
     _springTo(1, velocity).whenComplete(() {
       if (!mounted) return;
-      then?.call();
       setState(() {
         _titleDay = to;
         _peekDay = null;
@@ -152,15 +146,15 @@ class _DatePageState extends State<DatePage>
     if (go) {
       HapticFeedback.lightImpact();
       _dir = _peekDir;
-      _finishTitle(
-        target,
-        _peekDir,
-        then: () => s.selectDay(target),
-        velocity: push.abs() / _threshold,
-      );
+      _finishTitle(target, _peekDir, velocity: push.abs() / _threshold);
+      s.selectDay(target);
     } else if (_peek > 0) {
       _springTo(0, 0).whenComplete(() {
-        if (mounted) setState(() => _peekDay = null);
+        if (!mounted) return;
+        setState(() {
+          _peekDay = null;
+          _peek = 0;
+        });
       });
     }
     _armed = false;
@@ -200,18 +194,28 @@ class _DatePageState extends State<DatePage>
               key: const Key('calendar-area'),
               duration: mq.disableAnimations ? Duration.zero : Motion.expansion,
               curve: Curves.easeOutCubic,
-              height: mq.padding.top + 136 + 24.0 * s.calendarRows,
+              height:
+                  (mq.padding.top +
+                          136 +
+                          24.0 *
+                              (s.monthView
+                                  ? monthRows(s.monthAnchor)
+                                  : s.calendarRows))
+                      .clamp(0.0, mq.size.height * 0.56),
               child: const WeekCalendar(),
             ),
             SizedBox(
               height: 52,
               child: ClipRect(
-                child: _DayTitle(
-                  day: shown,
-                  peekDay: _peekDay,
-                  dir: _peekDir,
-                  progress: _peek,
-                  armed: _armed,
+                child: AnimatedBuilder(
+                  animation: _t,
+                  builder: (context, _) => _DayTitle(
+                    day: shown,
+                    peekDay: _peekDay,
+                    dir: _peekDir,
+                    progress: _t.isAnimating ? _t.value : _peek,
+                    armed: _armed,
+                  ),
                 ),
               ),
             ),

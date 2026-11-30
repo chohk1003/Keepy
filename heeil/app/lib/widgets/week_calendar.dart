@@ -51,6 +51,8 @@ class _WeekCalendarState extends State<WeekCalendar> {
     final anchor = addDays(weekStart(today), s.weekOffset * 7);
     final top = MediaQuery.paddingOf(context).top;
     final sel = s.selectedDay;
+    // 월 보기에서는 제목·좌우 이동이 달 단위가 된다
+    final title = s.monthView ? s.monthAnchor : anchor;
 
     return Container(
       decoration: BoxDecoration(
@@ -66,14 +68,41 @@ class _WeekCalendarState extends State<WeekCalendar> {
             child: Row(
               children: [
                 const SizedBox(width: 8),
-                GradientText('${anchor.month}월', style: T.title2),
-                const SizedBox(width: 6),
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: Text('${anchor.year}', style: T.footnote),
+                // 제목을 누르면 한 달 전체로 펼쳐진다 (서윤님 구현)
+                GestureDetector(
+                  key: const Key('month-title'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () {
+                    HapticFeedback.selectionClick();
+                    s.toggleMonthView();
+                  },
+                  child: Row(
+                    children: [
+                      GradientText('${title.month}월', style: T.title2),
+                      const SizedBox(width: 6),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text('${title.year}', style: T.footnote),
+                      ),
+                      const SizedBox(width: 4),
+                      Padding(
+                        padding: const EdgeInsets.only(top: 3),
+                        child: AnimatedRotation(
+                          turns: s.monthView ? 0.5 : 0,
+                          duration: Motion.feedback,
+                          child: Icon(
+                            CupertinoIcons.chevron_down,
+                            size: 13,
+                            color: K.blue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const Spacer(),
-                PopupMenuButton<int>(
+                if (!s.monthView)
+                  PopupMenuButton<int>(
                   key: const Key('calendar-rows'),
                   tooltip: '달력 표시 행 선택',
                   initialValue: s.calendarRows,
@@ -103,11 +132,15 @@ class _WeekCalendarState extends State<WeekCalendar> {
 
                 _Chevron(
                   icon: CupertinoIcons.chevron_left,
-                  onTap: () => s.setWeekOffset(s.weekOffset - 1),
+                  onTap: () => s.monthView
+                      ? s.shiftMonth(-1)
+                      : s.setWeekOffset(s.weekOffset - 1),
                 ),
                 _Chevron(
                   icon: CupertinoIcons.chevron_right,
-                  onTap: () => s.setWeekOffset(s.weekOffset + 1),
+                  onTap: () => s.monthView
+                      ? s.shiftMonth(1)
+                      : s.setWeekOffset(s.weekOffset + 1),
                 ),
               ],
             ),
@@ -134,7 +167,11 @@ class _WeekCalendarState extends State<WeekCalendar> {
           ),
           const SizedBox(height: 2),
           Expanded(
-            child: PageView.builder(
+            child: s.monthView
+                ? _monthGrid(s, sel, today)
+                : PageView.builder(
+              // Let SwipeFeel choose the target page on release.
+              pageSnapping: false,
               physics: const SwipeFeelPageScrollPhysics(
                 parent: ClampingScrollPhysics(),
               ),
@@ -179,16 +216,60 @@ class _WeekCalendarState extends State<WeekCalendar> {
     );
   }
 
-  Widget _cell(AppState s, DateTime d, DateTime sel, DateTime today) {
+  Widget _cell(
+    AppState s,
+    DateTime d,
+    DateTime sel,
+    DateTime today, {
+    bool dim = false,
+  }) {
     return _DayCell(
       date: d,
       selected: sameDay(d, sel),
       today: sameDay(d, today),
+      dim: dim,
       counts: s.dayCounts(d),
       onTap: () {
         HapticFeedback.selectionClick();
         s.selectDay(d, syncWeek: false);
       },
+    );
+  }
+
+  /// 한 달 전체 격자 (서윤님 v0.3 '제목 눌러 펼치기')
+  ///
+  /// **스크롤 뷰로 만들지 않는다.** 날짜 화면의 위·아래 전환이 목록의
+  /// `ScrollNotification`으로 동작하는데, 여기에 스크롤이 끼면 그쪽이 흔들린다.
+  Widget _monthGrid(AppState s, DateTime sel, DateTime today) {
+    final month = s.monthAnchor;
+    final first = weekStart(monthStart(month));
+    final rows = monthRows(month);
+    return Column(
+      children: [
+        for (var r = 0; r < rows; r++)
+          Expanded(
+            child: Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Builder(
+                      builder: (context) {
+                        final d = addDays(first, r * 7 + i);
+                        // 앞뒤 달에서 넘어온 날짜는 흐리게
+                        return _cell(
+                          s,
+                          d,
+                          sel,
+                          today,
+                          dim: d.month != month.month,
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
+          ),
+      ],
     );
   }
 }
@@ -225,11 +306,15 @@ class _DayCell extends StatelessWidget {
     required this.today,
     required this.counts,
     required this.onTap,
+    this.dim = false,
   });
 
   final DateTime date;
   final bool selected;
   final bool today;
+
+  /// 월 보기에서 앞뒤 달에 속한 날짜 — 흐리게 그린다
+  final bool dim;
   final ({int done, int total}) counts;
   final VoidCallback onTap;
 
@@ -265,7 +350,9 @@ class _DayCell extends StatelessWidget {
         ? K.blue
         : K.label;
 
-    return Pressable(
+    return Opacity(
+      opacity: dim ? 0.35 : 1,
+      child: Pressable(
       onTap: onTap,
       haptic: false,
       scale: 0.85,
@@ -315,6 +402,7 @@ class _DayCell extends StatelessWidget {
             ),
           );
         },
+      ),
       ),
     );
   }
