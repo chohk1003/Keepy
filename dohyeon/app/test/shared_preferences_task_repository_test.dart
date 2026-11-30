@@ -90,7 +90,9 @@ void main() {
       await vm.delete(restored.id);
       expect(await boot().watchTasks().first, isEmpty);
       expect(
-        jsonDecode(prefs.data[SharedPreferencesTaskRepository.storageKey]!),
+        jsonDecode(
+          prefs.data[SharedPreferencesTaskRepository.storageKey]!,
+        )['tasks'],
         isEmpty,
       );
     },

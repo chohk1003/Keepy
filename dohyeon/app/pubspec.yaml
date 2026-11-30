@@ -25,3 +25,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/tree_stage_1.png
+    - assets/tree_stage_2.png
+    - assets/tree_stage_3.png
+    - assets/tree_stage_4.png
+    - assets/tree_stage_5.png

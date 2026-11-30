@@ -8,6 +8,7 @@ import '../features/calendar/views/calendar_screen.dart';
 import '../features/ocr/views/ocr_screen.dart';
 import '../features/settings/views/settings_screen.dart';
 import '../features/task/views/task_screen.dart';
+import '../features/tree/views/tree_growth_screen.dart';
 import 'app_shell.dart';
 
 final routerProvider = Provider<GoRouter>((ref) {
@@ -41,6 +42,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             (context, state, child) =>
                 AppShell(location: state.uri.path, child: child),
         routes: [
+          GoRoute(
+            path: '/tree',
+            builder: (context, state) => const TreeGrowthScreen(),
+          ),
           GoRoute(
             path: '/tasks',
             builder: (context, state) => const TaskScreen(),
