@@ -448,7 +448,7 @@ const buzz = (ms = 6) => { try { navigator.vibrate && navigator.vibrate(ms); } c
 const STORE = 'keepy.preview.v3';
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 const isDark = () => S.settings.appearance === 'dark' || (S.settings.appearance === 'system' && !!(darkMQ && darkMQ.matches));
-const S = { tasks: [], settings: { userName:'키피 사용자', appearance:'system', charStyle:'boy', pet:'none', notify:true, remind:1, remindMin:540, eclass:false, everytime:false, rows:2, weekRow:1, style:'bar', delayDays:3, tags:[...DEFAULT_TAGS], game:true, char:null } };
+const S = { tasks: [], settings: { userName:'키피 사용자', appearance:'system', charStyle:'boy', pet:'none', notify:true, remind:1, remindMin:540, eclass:false, rows:2, weekRow:1, style:'bar', delayDays:3, tags:[...DEFAULT_TAGS], game:true, char:null } };
 const UI = { stats:false, page:1, filter:'all', selected:null, weekOffset:0, open:null, focused:false, inputTags:[], editing:false, expanded:false, month:null };
 function load() {
   try { const raw = localStorage.getItem(STORE); if (raw) { const v = JSON.parse(raw); S.tasks = v.tasks || []; Object.assign(S.settings, v.settings || {});
@@ -617,9 +617,8 @@ function renderSettings() {
     <div class="gtitle">서비스 연동</div>
     <div class="group">
       ${row(`<div class="svc" style="background:rgba(47,123,255,.12);color:#2F7BFF">e</div>eclass<span class="v ${s.eclass?'gt':''}" style="${s.eclass?'font-weight:800':''}">${s.eclass?'연결됨':'연결하기'}</span><span class="chev2">›</span>`, 'tap', 'data-act="toggle" data-k="eclass"')}
-      ${row(`<div class="svc" style="background:rgba(255,77,94,.12);color:#FF4D5E">E</div>에브리타임 시간표<span class="v ${s.everytime?'gt':''}" style="${s.everytime?'font-weight:800':''}">${s.everytime?'연결됨':'연결하기'}</span><span class="chev2">›</span>`, 'tap', 'data-act="toggle" data-k="everytime"')}
     </div>
-    <div class="note">실제 일정 가져오기는 다음 단계에서 연결됩니다. 지금은 연결 상태만 저장돼요.</div>
+    <div class="note">e-class 캘린더 주소로 과제·퀴즈 마감을 할 일로 가져와요. (미리보기에서는 연결 상태만 바뀌어요)</div>
     <div class="gtitle">날짜 화면</div>
     <div class="group">
       ${row(`달력 행 수${seg('rows',[1,2,3,4])}`)}

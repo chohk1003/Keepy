@@ -106,12 +106,17 @@ class _HomeShellState extends State<HomeShell> {
     final scope = KeepyScope.of(context);
     final scan = await OcrCapturePage.open(context, scope.ocr);
     if (!mounted || scan == null || scan.lines.isEmpty) return;
-    final titles = await showOcrReview(context, scan.lines, elapsed: scan.elapsed);
-    if (!mounted || titles == null || titles.isEmpty) return;
-    final added = scope.tasks.addAll(
-      titles,
-      due: _index == HomeShell.dateIndex ? _selectedDate : null,
+    final picks = await showOcrReview(
+      context,
+      scan.lines,
+      elapsed: scan.elapsed,
+      initialDue: _index == HomeShell.dateIndex ? _selectedDate : null,
+      today: scope.tasks.today,
     );
+    if (!mounted || picks == null || picks.isEmpty) return;
+    final added = scope.tasks.addPicked(<({String title, DateTime? due})>[
+      for (final p in picks) (title: p.title, due: p.due),
+    ]);
     if (added.isEmpty) return;
     _toast.show(
       '${added.length}개를 추가했어요',

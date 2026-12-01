@@ -1,10 +1,11 @@
 # Keepy (키피) — 당겨서 미루고, 끝낸 만큼 오리가 쉬러 가는 할 일 앱
 
-> 주제 #2109 할 일 앱 – BaaS, AI 활용 · Flutter · **앱 버전 0.7.0** (2026-11-23)
-> 미니프로젝트 1단계(화면) · 2단계(저장) · 3단계(서버 동기화)를 모두 담은 최종본입니다.
+> 주제 #2109 할 일 앱 – BaaS, AI 활용 · Flutter · **앱 버전 0.8.1** (2026-12-01)
+> 미니프로젝트 1단계(화면) · 2단계(저장) · 3단계(서버 동기화) · 4단계(온디바이스 AI 메모 가져오기)와
+> 팀 특별 기능인 **e-class 마감 가져오기**를 모두 담은 최종본입니다. 3·4단계는 Android 실기기에서 확인했습니다.
 
 Keepy 는 **제스처 중심**의 할 일 앱입니다. 할 일 블럭을 손가락으로 당겨 날짜를 바꾸고, 종이 메모를 찍어 할 일로 바꾸고,
-로그인하면 **여러 기기에서 같은 목록**을 봅니다. 오늘 끝낸 만큼 오리 캐릭터의 하루가 바뀌는 **POOL PARTY** 와
+e-class 과제 마감을 한 번에 가져오고, 로그인하면 **여러 기기에서 같은 목록**을 봅니다. 오늘 끝낸 만큼 오리 캐릭터의 하루가 바뀌는 **POOL PARTY** 와
 태그별·일별 통계로 성취감을 줍니다.
 
 | 바로 가기 | |
@@ -22,7 +23,7 @@ Keepy 는 **제스처 중심**의 할 일 앱입니다. 할 일 블럭을 손가
 1. [실행 방법](#1-실행-방법)
 2. [화면 구성](#2-화면-구성)
 3. [구현 기능 — 무엇을, 왜](#3-구현-기능--무엇을-왜)
-4. [서버 동기화 (3단계)](#4-서버-동기화-3단계)
+4. [서버 동기화 (3단계)](#4-서버-동기화-3단계) — 4-6 백엔드 설정·실행 절차
 5. [저장 방식 비교 (2단계)](#5-저장-방식-비교-2단계)
 6. [미니프로젝트 통과 기준 자체 점검](#6-미니프로젝트-통과-기준-자체-점검)
 7. [폴더 구조](#7-폴더-구조)
@@ -37,7 +38,7 @@ Keepy 는 **제스처 중심**의 할 일 앱입니다. 할 일 블럭을 손가
 
 ## 1. 실행 방법
 
-**필요한 것:** Flutter **stable 3.47.9** (팀 공통) · Chrome. 서버 동기화까지 보려면 Supabase 무료 계정.
+**필요한 것:** Flutter **stable 3.47.9** · Chrome 또는 Android 기기(USB 디버깅). 서버 동기화까지 보려면 Supabase 무료 계정.
 Flutter 명령은 모두 `app` 폴더에서 실행합니다.
 
 ```powershell
@@ -49,18 +50,24 @@ powershell -ExecutionPolicy Bypass -File tool\setup_platforms.ps1
 
 # 2) 검사
 flutter analyze
-flutter test                 # 62개 테스트
+flutter test                 # 67개 테스트
 
 # 3) 실행 (동기화 없이 — 이 기기에만 저장)
 flutter run -d chrome
 
 # 3') 실행 (서버 동기화 켜기 — app\.env 에 Supabase 주소·공개 키를 넣은 뒤)
 flutter run -d chrome --dart-define-from-file=.env
+
+# 4) Android 실기기 (카메라 OCR·기울기·e-class 주소 가져오기까지)
+flutter devices                                      # 기기 ID 확인
+flutter run -d <기기ID> --dart-define-from-file=.env
 ```
 
 - 실행 중 코드를 고쳤다면 터미널에서 `R`(대문자)로 다시 시작합니다.
 - `.env` 만드는 법과 두 기기 확인 방법은 [실행 매뉴얼](docs/MP3_실행_매뉴얼.md) 에 단계별로 있습니다.
 - 웹(Chrome)에서는 카메라 글자 인식 대신 붙여넣기 칸이 열리고, 휴대폰 기울기 대신 클릭으로 오리를 움직입니다.
+- 확인한 실기기: **Samsung Galaxy S21 (SM-G991N), Android 15 / API 35**. 설치가 `ADB exited with exit code 1` 로 실패하면
+  휴대폰 화면을 켜 두고 'USB 로 설치 허용' 창과 자동 차단(Auto Blocker) 설정을 확인합니다.
 
 ## 2. 화면 구성
 
@@ -68,11 +75,12 @@ flutter run -d chrome --dart-define-from-file=.env
 
 | 화면 | 위치 | 들어 있는 것 |
 |---|---|---|
-| **설정** | 왼쪽 | 계정·동기화, 화면 모드(시스템/라이트/다크), 알림, eclass·에브리타임, 달력 행 수·이번 주 위치·완료율 형태, 지연 기준, 태그 관리, POOL PARTY 켜기/끄기, 완료 기록, 샘플 넣기/모두 지우기 |
+| **설정** | 왼쪽 | 계정·동기화, 화면 모드(시스템/라이트/다크), 알림, 서비스 연동(e-class), 달력 행 수·이번 주 위치·완료율 형태, 지연 기준, 태그 관리, POOL PARTY 켜기/끄기, 완료 기록, 샘플 넣기/모두 지우기 |
 | **메인** | 가운데 | `keepy` 로고(누르면 **오늘 통계** 펼침), ☁ 동기화 배지(로그인 시), **POOL PARTY** 오리 아이콘, 오늘 날짜, '모든 할 일', **오늘 요약** 카드, 전체/미완료/완료 탭, 지연 → 해야 할 일 → 완료한 일 구역, 편집(순서 바꾸기) |
 | **날짜** | 오른쪽 | 위쪽 캘린더(완료 많을수록 진한 초록) · '2026년 11월' 누르면 한 달 펼침 · 고른 날의 완료율과 할 일 |
 | 할 일 수정 | 아래에서 올라오는 시트 | 제목, 태그(하나만 선택, ⚙ 관리), 기한(빠른 칩 + 달력), 삭제 |
-| 카메라 | 별도 전체 화면 | 메모 촬영 → 기기 안에서 글자 인식 → 검토 후 한꺼번에 추가 |
+| 카메라 | 별도 전체 화면 | 메모 촬영 → 기기 안에서 글자 인식 → 검토(제목·후보별 기한 수정, 골라 담기) 후 한꺼번에 추가 |
+| e-class 가져오기 | 아래에서 올라오는 시트 | 캘린더 주소 → 마감 목록(제목 자동 정리, 코드 과목 이름 지정) → 골라 추가 |
 | **POOL PARTY** | 별도 전체 화면 | 위 4분의 1: 일별 완료 막대 그래프 · 아래: 오늘 완료율에 따라 바뀌는 오리 장면 |
 
 ## 3. 구현 기능 — 무엇을, 왜
@@ -136,13 +144,20 @@ flutter run -d chrome --dart-define-from-file=.env
 입력 바 📷 → 촬영 가이드("프레임 안에 맞춰 주세요") → 셔터 / 앨범
    → 기기 안 글자 인식 (화면: "기기 안에서 글자를 읽는 중…")
    → 원본 사진 즉시 삭제
-   → 검토 시트: '온디바이스 인식 · N줄 · 0.00초' / 줄마다 체크박스 + 글자 직접 수정
-   → '선택한 N개 추가' → 목록에 추가 (토스트 '취소' 로 한 번에 되돌리기)
+   → 검토 시트: '온디바이스 인식 · N줄 · 0.00초' / 줄마다 체크박스 + 글자 직접 수정 + [기한] 칩(오늘·내일·모레·다음 주·없음·달력)
+   → '선택한 N개 추가' → 고친 제목·기한으로 목록에 추가 (토스트 '취소' 로 한 번에 되돌리기)
 ```
 
 - **줄 나누기:** 글머리표(`-`, `•`, `☐`, `1.` 등)를 떼고 빈 줄·중복을 지우고 100자로 자릅니다 (`splitCandidates`).
-- **프라이버시:** 원본 사진은 인식이 끝나면 성공·실패와 관계없이 `finally` 에서 지웁니다(`deleteCapturedImage`). 서버에도 올리지 않고,
-  화면에 '원본 사진은 기기에도 서버에도 저장되지 않아요' 를 표시합니다.
+- **후보별 기한:** 날짜 화면에서 열면 고른 날짜가 모든 후보의 기본 기한이고, 후보마다 따로 바꿀 수 있습니다 (`OcrPick`, `TaskStore.addPicked`).
+- **프라이버시(원본 미저장):** 원본 사진은 인식이 끝나면 성공·실패와 관계없이 `finally` 에서 지웁니다. 서버에도 올리지 않고,
+  화면에 '원본 사진은 기기에도 서버에도 저장되지 않아요' 를 표시합니다. Android 의 `image_picker` 는 사진을 앱 캐시에 **복사**하고
+  크기를 줄인 사진을 **하나 더** 만들기 때문에, 받은 파일만 지우면 복사본이 남습니다. 그래서 받은 파일의 경로에서 앱 캐시 폴더를 찾아
+  `image_picker` 가 만든 이름(`UUID-숫자.jpg`, `UUID/` 갤러리 복사 폴더, `scaled_…`)의 사진만 골라 지웁니다
+  (`services/image_cleanup_io.dart` `sweepPickerCache` · 다른 캐시 파일은 그대로).
+- **실기기 확인 (2026-12-01, Galaxy S21):** `adb shell run-as com.keepy.keepy ls -laR cache` 를 가져오기 전·후에 실행.
+  그 사이에 **촬영 1번 + 앨범 선택 1번**으로 할 일을 추가했고, 캐시 폴더의 수정 시각은 바뀌었지만(사진이 잠시 생겼다가 지워짐)
+  **전·후 모두 파일 0개** — 사진 원본·복사본·줄인 사진이 하나도 남지 않았습니다.
 - **권한 거부:** 카메라·사진 권한을 거부하면 '카메라 권한이 필요해요 — 설정 > Keepy 에서 허용' 안내를 띄웁니다.
   Android 는 `AndroidManifest.xml` 에 `CAMERA` 권한을 선언해야(설정 스크립트가 자동 추가) 촬영 전에 권한을 묻고 거부를 알 수 있습니다.
   앨범은 시스템 사진 선택기를 써서 별도 권한이 필요 없습니다.
@@ -151,11 +166,18 @@ flutter run -d chrome --dart-define-from-file=.env
 **처리 시간 측정 방법:** 사진을 받은 순간부터 ML Kit 인식과 줄 나누기가 끝날 때까지를 `Stopwatch` 로 잽니다
 (촬영 화면에 머문 시간은 제외). 결과는 검토 시트 위쪽(`N줄 · 0.00초`)과 `flutter run` 터미널 로그(`[Keepy OCR] N줄 · 000ms`)에 나옵니다.
 
-| 측정 (실기기) | 조건 | 결과 |
-|---|---|---|
-| 처리 시간 | 제공 메모 픽스처, 첫 인식 (모델 준비 포함) | _실기기 측정 후 기록_ |
-| 처리 시간 | 같은 메모, 이어서 3회 평균 | _실기기 측정 후 기록_ |
-| 비행기 모드 | 네트워크를 끈 상태에서 촬영 → 인식 | _실기기 확인 후 기록_ |
+**실측값** — Samsung Galaxy S21 (SM-G991N), Android 15 / API 35, 2026-12-01, 디버그 빌드
+
+| 측정 | 조건 | 인식 줄 수 | 처리 시간 | 캡처 |
+|---|---|---:|---:|---|
+| 일반 | 네트워크 연결 | 6줄 | **0.82초** | `mp4_02_review.jpg` |
+| 비행기 모드 | 비행기 모드 + Wi-Fi 끔 | 4줄 | **0.37초** | `mp4_04_airplane.jpg` |
+| 후보별 기한 지정 | 네트워크 연결 | 4줄 | **0.42초** | `mp4_07_review_due.jpg` |
+| **손글씨 메모** | 네트워크 연결, 손으로 쓴 메모 | 1줄 | **0.59초** | `mp4_08_handwriting.jpg` |
+
+- 처리 시간 = 사진을 받은 순간부터 글자 인식과 줄 나누기가 끝날 때까지 걸린 시간 (검토 화면 위쪽에 표시되는 값).
+- 네 번 모두 **1초 안**에 인식이 끝났고, 비행기 모드(네트워크 없음)에서도 같은 속도로 동작해 **온디바이스 실행**임을 확인했습니다.
+- 디버그 빌드 기준이라 릴리스 빌드에서는 더 빠를 수 있습니다. 앱을 켠 뒤 첫 인식은 한국어 모델을 준비하느라 조금 더 걸릴 수 있습니다.
 
 ### 3-6. '하루' 를 세는 기준 (오늘 요약 · 오늘 통계 · POOL PARTY · 막대 그래프 공통)
 
@@ -212,7 +234,7 @@ flutter run -d chrome --dart-define-from-file=.env
 | 계정 | 로그인 상태 · 계정 · 동기화 시트 (4절) |
 | 화면 모드 | 시스템 / 라이트 / 다크 |
 | 알림 | 알림 켜기, 미리 알림, 알림 시간 (설정 저장까지 — 실제 푸시는 다음 단계) |
-| 서비스 연동 | **eclass** 과제·퀴즈 마감 가져오기 (3-11) · 에브리타임 시간표는 공개 연동 방법이 없어 '준비 중' |
+| 서비스 연동 | **e-class** 과제·퀴즈 마감 가져오기 (3-11) |
 | 달력 | 행 수 1~4, 이번 주 행 위치, 금일 완료율 형태(바/원형/그래프) |
 | 지연 기준 | 기한 없는 할 일이 며칠 지나면 '지연' 인지 (기본 3일) |
 | 태그 관리 | 3-4 |
@@ -228,12 +250,27 @@ flutter run -d chrome --dart-define-from-file=.env
 | 방식 | e-class(Moodle) 캘린더 > **캘린더 내보내기** 가 주는 iCalendar(.ics) 주소를 한 번 붙여넣음. **학번·비밀번호는 쓰지 않음** |
 | 흐름 | 설정 > 서비스 연동 > eclass → 주소 붙여넣기 → '마감 가져오기' → 오늘부터 60일 안의 새 마감 체크 목록 → '선택한 N개 추가' |
 | 할 일로 바꾸는 규칙 | 제목 `[강좌] 일정 이름`(100자 이내) · 기한 = 마감일(자정 00:00 마감은 전날 밤이 실제 마감이라 하루 앞당김) · 태그 '과제'(있을 때) |
+| 데이터 자동 가공 | e-class 가 보내는 글을 할 일 제목답게 다듬습니다 (아래 표) |
+| 코드로만 오는 과목 | 과목 이름 없이 `2026_20_V020018-…` 같은 코드로 오면 교과목 코드(`V020018`)로 줄이고, 확인 화면 위쪽 칸에 이름을 **한 번 적어 두면** 이후 제목에 그 이름이 들어감 (기기에 저장) |
+| 이전에 가져온 할 일 | 가공 전 형식으로 가져와 **사용자가 고치지 않은** 할 일은 '저장' 때 새 형식 제목으로 정리 (직접 고친 제목은 그대로) |
 | 중복 방지 | 가져온 일정의 UID 를 기기에 기억 → 다시 가져와도 안 나오고, 지운 할 일이 되살아나지 않음. 할 일 id 를 UID 에서 만들어(`eclass-…`) **두 기기에서 가져와도 동기화(4절) 때 하나로 합쳐짐**. 이미 있는 할 일은 덮지 않음(사용자가 고친 제목·완료 유지) |
 | 보안 | 주소 안의 개인 토큰은 비밀번호처럼 다룸 — 이 기기 설정에만 저장, 서버 동기화·Git 에 올리지 않음. '연결 해제' 로 지움 |
 | PC 웹(Chrome) | 학교 서버가 브라우저의 직접 요청을 막아(CORS) 주소로는 못 가져옴 → '.ics 내용 붙여넣기' 로 같은 흐름. 휴대폰 앱은 주소로 바로 가져옴 |
-| 코드 | `services/eclass/ical.dart`(.ics 해석 — 패키지 없이 직접) · `services/eclass/eclass_import.dart`(받기·후보·id) · `ui/pages/eclass_sheet.dart`(시트) · `TaskStore.addExternal` |
+| 코드 | `services/eclass/ical.dart`(.ics 해석 — 패키지 없이 직접) · `services/eclass/eclass_import.dart`(받기·가공·후보·id) · `ui/pages/eclass_sheet.dart`(시트) · `TaskStore.addExternal` |
 
-에브리타임 시간표는 공식 API·내보내기가 없어 비공식 접속 대신 보류했습니다.
+**자동 가공 규칙** (실제 e-class 데이터 모양에 맞춤)
+
+| e-class 원래 글 | 가공 후 | 규칙 (`eclass_import.dart`) |
+|---|---|---|
+| `모바일&amp;스마트시스템` | `모바일&스마트시스템` | HTML 문자 풀기 `decodeHtmlEntities` |
+| `웹프레임워크1(2026년도, 2학기, V024005, D)` | `웹프레임워크1` | 년도·학기 괄호 제거 `courseLabel` |
+| `2026_20_V020018-V020018_A,B,7,N_ZZ001_U` | `V020018` → 적어 둔 이름 | 교과목 코드 추출 `courseLabel` · `isCourseCode` |
+| `과제26: REST …(제출마감: 12.03목 17:45 )` | `과제26: REST …` | 마감 안내 괄호 제거 `cleanSummary` |
+| `4차 수시험 (종료 일시)` | `4차 수시험` | 〃 |
+| `부품반납-12월8일까지` | `부품반납` | '…까지' 꼬리말 제거 〃 |
+| 퀴즈 `(시작 일시)` 일정 | 가져오지 않음 | 할 일이 아닌 시작 일정 제외 `isOpeningEvent` |
+
+예) `[모바일&amp;스마트시스템(2026년도, 2학기, V021003, 0)] 부품반납-12월8일까지` → **`[모바일&스마트시스템] 부품반납`** (기한 12월 8일)
 
 ## 4. 서버 동기화 (3단계)
 
@@ -308,7 +345,35 @@ flutter run -d chrome --dart-define-from-file=.env
 
 앱은 값을 코드에 적지 않고 실행할 때 `--dart-define-from-file=.env` → `String.fromEnvironment` 로 받습니다(`app/lib/core/env.dart`).
 값이 없으면 오류 없이 **동기화가 꺼진 채** 실행됩니다. 공개 키는 `apikey` 헤더에만 싣고(새 형식 `sb_publishable_` 키는 `Authorization` 에 넣으면 거절됨),
-Secret key·`service_role` 키는 절대 쓰지 않습니다. Supabase 준비 순서는 [실행 매뉴얼](docs/MP3_실행_매뉴얼.md) 1~4절.
+Secret key·`service_role` 키는 절대 쓰지 않습니다. Supabase 준비 순서는 4-6절.
+
+### 4-6. 백엔드 설정 절차 · 실행 절차
+
+처음 한 번만 하면 됩니다 (Supabase 무료 요금제, 약 10분). 화면별 자세한 설명은 [실행 매뉴얼](docs/MP3_실행_매뉴얼.md).
+
+| 순서 | 어디서 | 할 일 |
+|---|---|---|
+| 1 | supabase.com | 가입 → **New project** (이름 `keepy`, Database password 는 **Generate** 후 따로 보관 — 앱에는 쓰지 않음, Region **Northeast Asia (Seoul)**, Plan **Free**) → 1~2분 대기 |
+| 2 | SQL Editor | **New query** → `app/supabase/schema.sql` 전체를 붙여 넣고 **Run** → `Success. No rows returned`. Table Editor 에 `keepy_tasks` 와 RLS 정책 3개가 생김 (여러 번 실행해도 안전) |
+| 3 | Authentication | **Sign In / Providers** 에서 Email 켜짐 확인, **Confirm email** 끄기(맨 위 *User Signups* 영역) → Save. 켜 두면 가입 때 확인 메일 링크를 눌러야 로그인됨 |
+| 4 | Connect 버튼 (또는 Project Settings → API Keys) | **Project URL**(`https://…supabase.co`)과 **Publishable key**(`sb_publishable_…`) 복사. Secret key·`service_role` 은 쓰지 않음 |
+| 5 | PowerShell | `cd app` → `Copy-Item .env.example .env` → `notepad .env` 로 `SUPABASE_URL=`, `SUPABASE_ANON_KEY=` 뒤에 붙여 넣고 저장 (따옴표 없이) |
+
+**실행 — 두 기기로 확인**
+
+```powershell
+cd app
+flutter run -d chrome --dart-define-from-file=.env          # 기기 A (PC Chrome)
+flutter run -d <기기ID> --dart-define-from-file=.env         # 기기 B (Android, 다른 PowerShell 창)
+```
+
+1. 두 기기에서 설정 → 계정 → 같은 이메일·비밀번호로 가입/로그인 (시연용 주소 가능, 비밀번호 6자 이상). 메인 오른쪽 위 ☁ ✓ 확인.
+2. 기기 A 에서 할 일 추가 → 기기 B 에서 새로고침(F5) 또는 ☁ → '지금 동기화' → 같은 할 일 표시 (`mp3_01` → `mp3_02`).
+3. 기기 B(휴대폰)를 비행기 모드로 → 할 일 추가 → 계정 시트 '오프라인 · 올릴 변경 N개'(`mp3_03`) → 비행기 모드 끄기 → 10초 안에 자동으로 올라가고 기기 A 에 표시(`mp3_04`).
+4. Supabase → Table Editor → `keepy_tasks` 에서 줄 확인 (`mp3_05`).
+
+`--dart-define-from-file=.env` 를 빼면 동기화가 꺼진 채(이 기기에만 저장) 실행되고, 계정 시트에 '서버 동기화가 꺼져 있어요' 가 보입니다.
+무료 프로젝트는 일주일 동안 쓰지 않으면 일시 정지되므로, 시연 전에 대시보드에서 **Restore** 가 보이면 눌러 둡니다.
 
 ## 5. 저장 방식 비교 (2단계)
 
@@ -333,16 +398,16 @@ Secret key·`service_role` 키는 절대 쓰지 않습니다. Supabase 준비 �
 | MP2 | 수정·삭제·필터(전체/미완료/완료) | ✅ | 테스트 · `mp2_01~05` |
 | MP2 | 앱을 다시 켜도 그대로 | ✅ | 스토어 테스트 '다시 불러와도 그대로' · `mp2_06/07` |
 | MP2 | 저장 방식 대안 비교와 선택 이유 | ✅ | 이 문서 5절 |
-| MP3 | 기기 A 에서 추가한 할 일이 기기 B 새로고침 후 표시 | ✅ | **실서버 확인(2026-11-30)**: Supabase 무료 프로젝트 + 휴대폰(Android 실기기)·PC Chrome 같은 계정 · `sync_test.dart`(가짜 서버) · 절차 [매뉴얼](docs/MP3_실행_매뉴얼.md) 7절 |
-| MP3 | 오프라인 작성 항목이 온라인 복귀 후 서버에 반영 | ✅ | **실서버 확인(2026-11-30)**: 휴대폰 비행기 모드에서 작성 → 복귀 후 반영 · `sync_test.dart` '오프라인에서 쓴 할 일은…', '앱을 껐다 켜도…' |
+| MP3 | 기기 A 에서 추가한 할 일이 기기 B 새로고침 후 표시 | ✅ | **실서버 확인**: Supabase 무료 프로젝트 + PC Chrome·Android 실기기 같은 계정 · `mp3_01`(A 추가) → `mp3_02`(B 표시) · `sync_test.dart` |
+| MP3 | 오프라인 작성 항목이 온라인 복귀 후 서버에 반영 | ✅ | **실서버 확인**: 휴대폰 비행기 모드에서 작성(`mp3_03`, '오프라인 · 올릴 변경') → 복귀 후 다른 기기에 표시(`mp3_04`) · 백엔드 콘솔 `mp3_05` · `sync_test.dart` |
 | MP3 | README 에 동기화 충돌 처리 방침 | ✅ | 이 문서 4-3절 |
 | MP3 | 설정 키 하드코딩 없음, `.env.example` 만 제출 | ✅ | 4-5절 · 저장소 검색 |
-| MP4 | 사진 → 항목 후보 → 선택 저장 흐름 | ✅ 코드 | 3-5절 흐름 · `ocr_split_test.dart` · 실기기 스크린샷 `mp4_01~03` 추가 예정 |
-| MP4 | 비행기 모드에서 인식 동작 | 🟡 실기기 확인 남음 | ML Kit 온디바이스(네트워크 호출 없음) · `mp4_04` 추가 예정 |
-| MP4 | 원본 사진 미저장 · 권한 거부 안내 | ✅ | `ocr_capture_page.dart` `finally` 삭제 · 권한 안내 대화상자 |
-| MP4 | README 에 처리 시간 측정값 | 🟡 실측 남음 | 측정 코드·표시 완료(3-5절), 값은 실기기에서 기록 |
+| MP4 | 사진 → 항목 후보 → 선택 저장 흐름 | ✅ | **실기기 확인**: 촬영 `mp4_01` → 후보 검토 `mp4_02` → 제목·기한 수정·일부 선택 `mp4_03`·`mp4_07` → 추가된 목록 `mp4_06` · `ocr_split_test.dart` |
+| MP4 | 비행기 모드에서 인식 동작 | ✅ | **실기기 확인**: 비행기 모드 + Wi-Fi 끔에서 인식 0.37초 `mp4_04` |
+| MP4 | 원본 사진 미저장 · 권한 거부 안내 | ✅ | 받은 파일 + `image_picker` 캐시 복사본 정리 · **실기기 캐시 전·후 비교: 사진 0개**(3-5절) · 권한 거부 안내 실기기 `mp4_05` |
+| MP4 | README 에 처리 시간 측정값 | ✅ | 3-5절 실측값 (0.82초 · 0.37초 · 0.42초 · 손글씨 0.59초, Galaxy S21) |
 | 공통 | 민감정보 미포함 | ✅ | 이메일·전화번호·학번·키 없음, `.env`·명세서 PDF 제외 |
-| 공통 | `flutter test` 통과 | ✅ | 62개 |
+| 공통 | `flutter test` 통과 | ✅ | 67개 |
 
 ## 7. 폴더 구조
 
@@ -351,32 +416,32 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 ├─ README.md                 이 문서 (기능·구조·과제 기준 총정리)
 ├─ prompts_log.md            AI 프롬프트·응답·채택/수정 기록 (과제 필수)
 ├─ .gitignore                .env·빌드 산출물 제외
-├─ screenshots/              화면 캡처 (mp1_* · mp2_* · extra_*)
+├─ screenshots/              화면 캡처 (mp1_* · mp2_* · mp3_* · mp4_* · extra_*)
 ├─ preview/                  웹 미리보기 (index.html 한 파일 + 글꼴)
 ├─ docs/
 │  ├─ MP3_실행_매뉴얼.md       Supabase 준비 → .env → 두 기기·오프라인 확인 (PowerShell)
 │  ├─ CHANGELOG.md           버전별 변경 기록
 │  └─ TEAM_NOTES.md          팀 규칙 (브랜치·폴더·키 관리)
 └─ app/                      Flutter 앱
-   ├─ pubspec.yaml           패키지·글꼴·버전 (0.7.0+7)
+   ├─ pubspec.yaml           패키지·글꼴·버전 (0.8.1+10)
    ├─ analysis_options.yaml  분석 규칙
    ├─ .env.example           서버 설정 키 이름 (실제 값 없음)
    ├─ .gitignore             실행 때 생기는 android/ios/web·build·.env 제외
    ├─ assets/fonts/          나눔스퀘어라운드 R/B/EB + 라이선스
    ├─ supabase/schema.sql    서버 표·보안 규칙·충돌 트리거
    ├─ tool/                  플랫폼 설정 스크립트 (Windows·macOS/Linux)
-   ├─ test/                  테스트 7개 파일, 62개
+   ├─ test/                  테스트 7개 파일, 67개
    └─ lib/
       ├─ main.dart · app.dart     시작, 화면 모드, 동기화 연결
       ├─ core/                    색·글꼴·모션, 날짜, 그림자, 설정 키
       ├─ models/                  할 일, 상태(지연), 설정
       ├─ data/                    저장소 계약 + 기기 저장 구현
       ├─ state/                   TaskStore, SettingsStore, SyncController, KeepyScope
-      ├─ services/                OCR, 이미지 삭제, sync/(Supabase REST·장부)
+      ├─ services/                OCR, 사진 정리, eclass/(.ics·가공), sync/(Supabase REST·장부)
       ├─ game/duck_painter.dart   오리 캐릭터 그림
       └─ ui/
          ├─ shell/                3단 화면 틀
-         ├─ pages/                메인·날짜·설정·계정·오늘 통계
+         ├─ pages/                메인·날짜·설정·계정·e-class·오늘 통계
          ├─ widgets/              할 일 블럭, 입력 바, 캘린더, 시트 등
          ├─ game/                 POOL PARTY 장면, 일별 막대
          └─ ocr/                  카메라·검토 시트
@@ -406,10 +471,10 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 | `state/settings_store.dart` | 설정 읽기·저장 |
 | `state/sync_controller.dart` | 로그인·동기화 흐름, 대기열, 충돌 처리, 상태(☁ 배지) |
 | `state/keepy_scope.dart` | 저장소들을 화면 어디서나 꺼내 쓰게 하는 InheritedWidget |
-| `services/eclass/ical.dart` · `eclass_import.dart` | e-class 캘린더(.ics) 해석 · 주소에서 받기 · 할 일 후보·id 만들기 |
+| `services/eclass/ical.dart` · `eclass_import.dart` | e-class 캘린더(.ics) 해석 · 주소에서 받기 · 제목·강좌명 가공 · 할 일 후보·id 만들기 |
 | `services/ocr_service.dart` | 인식 결과를 할 일 후보 줄로 나누기(글머리표·중복 정리, 100자) + 인식 서비스 계약 + `OcrScan`(후보·처리 시간) |
 | `services/mlkit_ocr_service.dart` · `ocr_factory*.dart` | ML Kit 한글 인식(안드로이드·iOS) / 지원 안 되는 환경의 대체 |
-| `services/image_cleanup*.dart` | 인식 뒤 원본 사진 지우기 (웹은 할 일 없음) |
+| `services/image_cleanup*.dart` | 인식 뒤 원본 사진과 `image_picker` 캐시 복사본 지우기 (웹은 할 일 없음) |
 | `services/sync/sync_backend.dart` | 서버 계약 + 테스트용 가짜 서버 |
 | `services/sync/supabase_backend.dart` | Supabase REST: 가입·로그인·토큰 갱신·올리기·받기 |
 | `services/sync/sync_ledger.dart` | 동기화 장부(올릴 변경·마지막 받은 시각) 저장 |
@@ -423,13 +488,13 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 | `ui/pages/eclass_sheet.dart` | 서비스 연동 — e-class 마감 가져오기 시트(주소·붙여넣기·체크 목록·연결 해제) |
 | `ui/game/pool_page.dart` | POOL PARTY 화면 — 위 막대 영역 + 아래 장면(아침 방·책상·수영장), 기울기·클릭 이동, 비치볼, 닫기 X |
 | `ui/game/daily_chart.dart` | 일별 완료 막대 그래프(-7일~+7일, 태그 조각, 넘기기, '오늘로') |
-| `ui/ocr/ocr_capture_page.dart` · `ocr_review_sheet.dart` | 카메라 가이드 화면(인식 시간 측정·원본 삭제·권한 안내) · 인식 결과 검토 시트(인식 시간 표시) |
+| `ui/ocr/ocr_capture_page.dart` · `ocr_review_sheet.dart` | 카메라 가이드 화면(인식 시간 측정·원본 삭제·권한 안내) · 인식 결과 검토 시트(인식 시간, 제목 수정, 후보별 기한) |
 | `ui/widgets/task_tile.dart` | 할 일 블럭과 ←(날짜)·→(삭제) 당기기 제스처 |
 | `ui/widgets/task_actions.dart` | 완료·삭제·날짜 변경 + 되돌리기 알림을 한곳에서 |
 | `ui/widgets/task_editor_sheet.dart` | 할 일 수정 시트(태그 하나만, 기한 칩·달력) |
 | `ui/widgets/quick_input_bar.dart` | 하단 입력 바(태그 칩, 글자 수 규칙, 카메라 버튼) |
 | `ui/widgets/tag_manager_sheet.dart` | 태그 추가·이름 변경·삭제·순서 |
-| `ui/widgets/calendar_panel.dart` · `mini_calendar.dart` | 날짜 화면 캘린더 · 수정 시트의 달력과 빠른 날짜 칩 |
+| `ui/widgets/calendar_panel.dart` · `mini_calendar.dart` | 날짜 화면 캘린더 · 빠른 날짜 칩과 달력(할 일 수정·OCR 후보 기한에서 사용) |
 | `ui/widgets/completion_indicator.dart` | 완료율 표시(바/원형/그래프) |
 | `ui/widgets/undo_toast.dart` | 0.6초 되돌리기 알림 |
 | `ui/widgets/keepy_tab_bar.dart` · `scroll_aware.dart` | 하단 탭 바 · 목록 아래쪽이 흐려지며 사라지는 효과 |
@@ -440,7 +505,7 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 | 파일 | 무슨 파일인가 |
 |---|---|
 | `supabase/schema.sql` | 서버 표 `keepy_tasks`, 행 단위 보안 3개, 마지막 수정 우선 트리거, DELETE 차단. SQL Editor 에 붙여 넣고 실행 |
-| `tool/setup_platforms.ps1` · `.sh` | `flutter create` 로 플랫폼 폴더를 만들고 OCR 한글 설정·iOS 권한 문구·안드로이드 인터넷 권한 추가, `pub get` |
+| `tool/setup_platforms.ps1` · `.sh` | `flutter create` 로 플랫폼 폴더를 만들고 OCR 한글 설정·iOS 권한 문구·안드로이드 인터넷·**카메라** 권한 추가, `pub get` |
 | `.env.example` | 필요한 설정 키 이름과 설명 (실제 값은 각자 `.env`) |
 | `assets/fonts/` | 나눔스퀘어라운드 글꼴과 OFL 라이선스 |
 
@@ -458,7 +523,7 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 
 ## 9. 테스트
 
-`flutter test` — 7개 파일, **62개**.
+`flutter test` — 7개 파일, **67개**.
 
 | 파일 | 개수 | 확인하는 것 |
 |---|---:|---|
@@ -466,11 +531,32 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 | `widget_test.dart` | 13 | 빈 상태, 입력 바로 추가, 필터, 탭 이동, 편집, **POOL PARTY 켜기·열기·X**, **장면 전환(아침 방→책상→수영장)·탭 이동**, **로고로 오늘 통계 펼치기**, **일별 막대·'오늘로'**, **태그 하나만**, 다크 모드, 빠른 날짜 칩, 비우기·취소 |
 | `sync_test.dart` | 11 | 두 기기 동기화, 오프라인 대기열, 재시작 후 대기열, 수정·완료·삭제 전달, 충돌(LWW·삭제 후 수정), 왕복 없음, 로그인 합치기, 비밀번호 오류, 로그아웃, 설정 없음 |
 | `task_status_test.dart` | 10 | 지연·늦은 완료 판정, 지연 기준 설정값, 제목 규칙, JSON 왕복 |
-| `ocr_split_test.dart` | 4 | 줄 나누기·글머리표·중복, 100자 자르기, **인식 시간 요약('3줄 · 0.84초')**, **검토 화면에 인식 시간 표시** |
+| `ocr_split_test.dart` | 7 | 줄 나누기·글머리표·중복, 100자 자르기, 인식 시간 요약('3줄 · 0.84초'), 검토 화면에 인식 시간 표시, **후보별 기한 지정**, **후보별 기한으로 추가**, **`image_picker` 캐시 복사본만 정리** |
 | `motion_safety_test.dart` | 2 | 되튐 애니메이션에서 그림자 값이 음수가 되지 않음 |
-| `eclass_import_test.dart` | 6 | .ics 해석(줄 접기·이스케이프·UTC·날짜만), 후보(60일·자정 마감·중복 제외·강좌 제목), 같은 일정 같은 id, 이미 있는 할 일 건너뛰기, 주소 받기·오류 |
+| `eclass_import_test.dart` | 8 | .ics 해석(줄 접기·이스케이프·UTC·날짜만), 후보(60일·자정 마감·중복 제외·강좌 제목), 같은 일정 같은 id, 이미 있는 할 일 건너뛰기, 주소 받기·오류, **가공(HTML 문자·학기 괄호·코드 과목·마감 꼬리말)**, **퀴즈 시작 제외·코드 과목 이름** |
 
 ## 10. 스크린샷
+
+**3·4단계 — 실제 기기** (Android: Galaxy S21 / PC: Chrome, 계정은 시연용 `keepy@example.com`)
+
+| 파일 | 기기 | 내용 | 과제 기준 |
+|---|---|---|---|
+| `mp3_01_deviceA_add.png` | PC Chrome (기기 A) | 할 일 추가 직후, ☁ ✓ | MP3 기기 A 추가 |
+| `mp3_02_deviceB_synced.jpg` | Android (기기 B) | 같은 할 일 표시, 계정 시트 '동기화됨 · 방금' | MP3 기기 B 동기화 |
+| `mp3_03_offline_pending.jpg` | Android | 비행기 모드에서 작성, '오프라인 · 올릴 변경 N개' | MP3 오프라인 작성 |
+| `mp3_04_online_synced.png` | PC Chrome | 비행기 모드를 끈 뒤 오프라인에서 쓴 할 일이 들어옴 | MP3 온라인 복귀 반영 |
+| `mp3_05_supabase_console.png` | Supabase | Table Editor `keepy_tasks` (RLS 정책 3개, 삭제 표시 줄 포함) | MP3 백엔드 콘솔 |
+| `mp4_01_capture.jpg` | Android | 촬영 가이드 화면 (촬영 · 앨범 · 붙여넣기) | MP4 촬영/선택 화면 |
+| `mp4_02_review.jpg` | Android | 후보 검토 '온디바이스 인식 · 6줄 · 0.82초' | MP4 항목 후보 검토 |
+| `mp4_03_review_edited.jpg` | Android | 제목 수정, 후보별 기한, 일부 선택 해제 | MP4 검토 후 수정 |
+| `mp4_04_airplane.jpg` | Android | 비행기 모드 + Wi-Fi 끔에서 인식 (4줄 · 0.37초) | MP4 비행기 모드 동작 |
+| `mp4_05_permission_denied.jpg` | Android | 카메라 권한 거부 → '카메라 권한이 필요해요' | MP4 권한 거부 안내 |
+| `mp4_06_added.jpg` | Android | 고른 후보가 고친 제목·기한으로 목록에 추가됨 | MP4 추가된 목록 |
+| `mp4_07_review_due.jpg` | Android | 후보마다 다른 기한(오늘·내일·12월 7일) (4줄 · 0.42초) | MP4 검토 후 수정 |
+| `mp4_08_handwriting.jpg` | Android | 손글씨 메모 인식 '선필교 과제' (1줄 · 0.59초) | MP4 손글씨 인식·처리 시간 |
+| `extra_15_eclass.jpg` | Android | e-class 마감 가져오기 — 가공된 제목, 코드 과목 이름 지정 | 팀 기능: 서비스 연동 |
+
+**1·2단계와 그 밖의 화면 — 웹 미리보기**
 
 | 파일 | 내용 |
 |---|---|
@@ -485,9 +571,7 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 | `extra_13_today_stats` | 메인 로고를 눌러 펼친 오늘 통계 |
 | `extra_14_pool_dark` | 다크 모드 책상 (커튼 닫힘·스탠드 불빛) |
 
-모두 웹 미리보기 캡처입니다. 3단계 실서버 증거(`mp3_01~05`)는 [실행 매뉴얼](docs/MP3_실행_매뉴얼.md) 7절대로 찍어 추가합니다.
-4단계 실기기 증거(`mp4_01` 촬영·선택, `mp4_02` 후보 검토(인식 시간 표시), `mp4_03` 추가된 목록, `mp4_04` 비행기 모드 동작)도 휴대폰에서 찍어 추가합니다.
-개인정보가 없는 제공 메모 픽스처로만 찍고, 원본 메모 사진은 제출하지 않습니다.
+OCR 은 개인정보가 없는 메모로만 찍었고, **원본 메모 사진은 제출하지 않습니다**(캡처는 앱 화면만). 백엔드 콘솔 캡처에서는 프로젝트 주소·조직 이름을 잘라 냈습니다.
 
 ## 11. 사용 패키지 · 글꼴
 
@@ -533,7 +617,8 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 | v0.6 | **MP3** Supabase 로그인·두 기기 동기화·오프라인 대기열·충돌 처리, `.env` 분리 |
 | **v0.7** | 미니게임을 **POOL PARTY**(아침 방·책상·수영장, 모드별 창문, 기울기·클릭, 비치볼)로 교체, **일별 완료 막대**, 로고로 펼치는 **오늘 통계**, 태그 하나만, '하루' 기준(미리 끝낸 일은 기한 날), 다크 모드 가독성 |
 | v0.7.1 | **MP4 마무리:** OCR 처리 시간 측정(`OcrScan`, 검토 시트 'N줄 · 0.00초', 터미널 로그), README 4단계 설명(라이브러리·검토 흐름·프라이버시·측정 방법) |
-| v0.8.0 | **서비스 연동:** e-class 캘린더 내보내기 주소로 과제·퀴즈 마감 가져오기(체크 목록·중복 방지·두 기기 합쳐짐), 에브리타임은 '준비 중' |
+| v0.8.0 | **서비스 연동:** e-class 캘린더 내보내기 주소로 과제·퀴즈 마감 가져오기(체크 목록·중복 방지·두 기기 합쳐짐), MP3 실서버 확인 |
+| **v0.8.1** | e-class **데이터 자동 가공**(HTML 문자·학기 괄호·코드 과목 이름·마감 꼬리말·퀴즈 시작 제외), OCR **후보별 기한**, `image_picker` **캐시 복사본 정리**, Android 카메라 권한, 3·4단계 **실기기 스크린샷·실측값** |
 
 자세한 변경은 [docs/CHANGELOG.md](docs/CHANGELOG.md).
 
@@ -541,4 +626,4 @@ seoyoon/   (= C:\Keepy1 — 내 작업 폴더와 팀 저장소의 개인 폴더�
 예) 새 형식 Supabase 키를 `Authorization` 에 넣던 초안을 공식 문서로 확인해 `apikey` 헤더로 수정, SQL 은 PostgreSQL 에서 직접 실행해 검증,
 테스트 실패 로그로 잘못된 테스트를 바로잡음. 주요 프롬프트와 채택/수정 판단은 [prompts_log.md](prompts_log.md).
 
-**남은 일:** iOS 실기기 확인 · 3단계 실서버 스크린샷(`mp3_01~05`) 파일 추가 · 4단계 실기기 측정값·스크린샷(`mp4_01~04`) · 실시간 반영(Realtime)·태그/설정 동기화 · 알림 실제 예약 · 에브리타임 시간표 연동(공식 방법이 생기면).
+**남은 일 (과제 범위 밖):** iOS 실기기 확인 · 실시간 반영(Realtime)·태그/설정 동기화 · 알림 실제 예약 · e-class 자동 갱신(지금은 '마감 가져오기' 를 눌러야 함).

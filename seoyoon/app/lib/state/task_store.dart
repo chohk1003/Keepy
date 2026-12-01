@@ -390,6 +390,28 @@ class TaskStore extends ChangeNotifier {
     return added;
   }
 
+  /// OCR 검토에서 고른 후보들 — 후보마다 기한이 다를 수 있다 (MP4 v0.8.1).
+  List<Task> addPicked(Iterable<({String title, DateTime? due})> items) {
+    final added = <Task>[];
+    final now = _clock();
+    final base = _nextOrder;
+    for (final item in items) {
+      if (!TitleRule.isValid(item.title)) continue;
+      added.add(Task(
+        id: _newId(now.add(Duration(microseconds: added.length))),
+        title: TitleRule.normalize(item.title),
+        createdAt: now,
+        due: item.due == null ? null : dateOnly(item.due!),
+        updatedAt: now,
+        order: base + added.length,
+      ));
+    }
+    if (added.isEmpty) return added;
+    _tasks = <Task>[..._tasks, ...added];
+    _commit();
+    return added;
+  }
+
   /// 외부 일정 가져오기 (서비스 연동 · e-class): id 를 정해서 넣는다.
   ///
   /// 같은 id 가 이미 있으면 건너뛴다 — 사용자가 고친 제목·완료 상태를 덮지 않고,
