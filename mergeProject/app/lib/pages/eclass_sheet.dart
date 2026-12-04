@@ -2,6 +2,7 @@ import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../models/task.dart';
 import '../services/eclass/eclass_import.dart';
 import '../services/eclass/ical.dart';
 import '../state/app_state.dart';
@@ -45,10 +46,23 @@ class _EclassSheetState extends State<_EclassSheet> {
   /// 붙여넣기 칸을 열었는지 (웹에서 학교 서버가 막을 때 쓰는 길)
   bool _pasteOpen = false;
 
+  /// 이번에 읽은 일정 전체. 이미 가져온 할 일의 제목을 다시 맞출 때 쓴다.
+  List<CalendarEvent> _events = const [];
+
+  /// 이름 없이 코드로만 온 강좌의 이름 입력 칸 (코드 → 칸).
+  final Map<String, TextEditingController> _names =
+      <String, TextEditingController>{};
+
+  /// 저장하면 제목이 정리될 '이미 가져온 할 일' 개수 (안내 문구용).
+  int _renameCount = 0;
+
   @override
   void dispose() {
     _url.dispose();
     _paste.dispose();
+    for (final c in _names.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -66,18 +80,34 @@ class _EclassSheetState extends State<_EclassSheet> {
       if (!text.contains('BEGIN:VCALENDAR')) {
         throw const EclassImportException('캘린더 내용이 아니에요. .ics 전체를 붙여넣어 주세요.');
       }
+      final events = parseIcs(text);
       // 이미 들어와 있는 일정은 후보에서 뺀다 (지운 것도 되살리지 않는다)
       final have = {for (final t in s.rawTaskIds) t};
-      final items = eclassCandidates(
-        parseIcs(text),
-        today: dayOf(s.now),
-      ).where((e) => !have.contains(e.taskId)).toList();
+      final all = eclassCandidates(events, today: dayOf(s.now));
+      final items = all.where((e) => !have.contains(e.taskId)).toList();
+
+      // 코드로만 온 강좌는 새 후보·이미 가져온 할 일 양쪽에서 모은다.
+      final codes = <String>{
+        for (final i in all)
+          if (isCourseCode(i.course)) i.course,
+      }.toList()..sort();
 
       if (!mounted) return;
       if (!fromPaste) s.setEclassUrl(_url.text);
+      for (final c in _names.values) {
+        c.dispose();
+      }
+      _names
+        ..clear()
+        ..addAll({
+          for (final code in codes)
+            code: TextEditingController(text: s.eclassCourseNames[code] ?? ''),
+        });
+      _events = events;
       setState(() {
         _items = items;
         _checked = List.filled(items.length, true);
+        _renameCount = _renames(s, s.eclassCourseNames).length;
         _busy = false;
       });
     } on EclassImportException catch (e) {
@@ -95,13 +125,60 @@ class _EclassSheetState extends State<_EclassSheet> {
     }
   }
 
+  /// 저장된 이름 + 입력 칸의 이름 (빈 칸은 이름 없음).
+  Map<String, String> _currentNames() {
+    final names = <String, String>{...AppScope.read(context).eclassCourseNames};
+    _names.forEach((code, c) {
+      final v = c.text.trim();
+      if (v.isEmpty) {
+        names.remove(code);
+      } else {
+        names[code] = v;
+      }
+    });
+    return names;
+  }
+
+  /// 이미 가져온 할 일 중 **사용자가 고치지 않은 것** → 새 제목.
+  ///
+  /// 고쳤는지는 지금 저장된 이름(`s.eclassCourseNames`)이나 이름 없이 만든
+  /// 제목과 같은지로 본다. heeil 쪽은 e-class 를 가공까지 들어간 상태로
+  /// 처음 넣었으므로 가공 없는 옛 제목(`legacyEclassTitle`)은 볼 필요가 없다.
+  List<(Task, String)> _renames(AppState s, Map<String, String> newNames) {
+    final byId = {for (final t in s.tasks) t.id: t};
+    final result = <(Task, String)>[];
+    for (final e in _events) {
+      if (isOpeningEvent(e)) continue;
+      final task = byId[eclassTaskId(e.uid)];
+      if (task == null) continue;
+      final target = eclassTitle(e, newNames);
+      final untouched =
+          task.title == eclassTitle(e) ||
+          task.title == eclassTitle(e, s.eclassCourseNames);
+      if (untouched && task.title != target && target.isNotEmpty) {
+        result.add((task, target));
+      }
+    }
+    return result;
+  }
+
   void _add() {
     final s = AppScope.read(context);
     final items = _items ?? const <EclassItem>[];
+    final names = _currentNames();
+    // 이름을 적어 두면 전에 가져온 할 일의 제목도 같이 정리한다 (고친 건 그대로).
+    for (final (task, title) in _renames(s, names)) {
+      s.update(task, title: title);
+    }
+    s.setEclassCourseNames(names);
     final n = s.addImported([
       for (var i = 0; i < items.length; i++)
         if (_checked[i])
-          (id: items[i].taskId, title: items[i].title, due: items[i].due),
+          (
+            id: items[i].taskId,
+            title: items[i].titleWith(names),
+            due: items[i].due,
+          ),
     ]);
     HapticFeedback.mediumImpact();
     final nav = Navigator.of(context);
@@ -118,9 +195,78 @@ class _EclassSheetState extends State<_EclassSheet> {
     return n;
   }
 
+  /// 코드로만 온 강좌의 이름을 적는 칸. 한 번 적으면 설정에 남는다.
+  Widget _courseNamesCard() {
+    final codes = _names.keys.toList();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(4, 2, 4, 6),
+          child: Text(
+            '과목 이름이 코드로만 와요. 한 번 적어 두면 제목에 이름이 들어가요 '
+            '(비워 두면 코드 그대로).',
+            style: T.caption,
+          ),
+        ),
+        Container(
+          decoration: BoxDecoration(
+            color: K.card,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: K.hairline, width: 0.8),
+          ),
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: Column(
+            children: [
+              for (final code in codes) ...[
+                if (code != codes.first)
+                  Divider(height: 0.8, thickness: 0.8, color: K.hairline),
+                Row(
+                  children: [
+                    SizedBox(
+                      width: 84,
+                      child: Text(
+                        code,
+                        style: T.caption.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Expanded(
+                      child: TextField(
+                        key: Key('eclass-course-$code'),
+                        controller: _names[code],
+                        maxLength: 20,
+                        style: T.footnote,
+                        autocorrect: false,
+                        onChanged: (_) => setState(() {}),
+                        decoration: InputDecoration(
+                          border: InputBorder.none,
+                          isDense: true,
+                          counterText: '',
+                          hintText: '과목 이름',
+                          hintStyle: T.footnote.copyWith(color: K.label3),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 12,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 8),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final items = _items;
+    final names = _names.isEmpty
+        ? const <String, String>{}
+        : _currentNames();
     final bottom = MediaQuery.viewInsetsOf(context).bottom;
     return Padding(
       padding: EdgeInsets.only(bottom: bottom),
@@ -225,39 +371,65 @@ class _EclassSheetState extends State<_EclassSheet> {
               Expanded(
                 child: items == null
                     ? const SizedBox.shrink()
-                    : items.isEmpty
-                    ? Center(
-                        child: Text('가져올 마감이 없어요', style: T.subhead),
-                      )
-                    : ListView.builder(
+                    : ListView(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        itemCount: items.length,
-                        itemBuilder: (context, i) => _Row(
-                          item: items[i],
-                          checked: _checked[i],
-                          onTap: () =>
-                              setState(() => _checked[i] = !_checked[i]),
-                        ),
+                        children: [
+                          if (_names.isNotEmpty) _courseNamesCard(),
+                          if (_renameCount > 0)
+                            Padding(
+                              padding: const EdgeInsets.fromLTRB(4, 0, 4, 8),
+                              child: Text(
+                                '전에 가져온 할 일 $_renameCount개는 저장하면 제목이 정리돼요.',
+                                style: T.caption.copyWith(color: K.blue),
+                              ),
+                            ),
+                          if (items.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.only(top: 24),
+                              child: Center(
+                                child: Text(
+                                  '가져올 마감이 없어요',
+                                  style: T.subhead,
+                                ),
+                              ),
+                            )
+                          else
+                            for (var i = 0; i < items.length; i++)
+                              _Row(
+                                item: items[i],
+                                title: items[i].titleWith(names),
+                                checked: _checked[i],
+                                onTap: () =>
+                                    setState(() => _checked[i] = !_checked[i]),
+                              ),
+                        ],
                       ),
               ),
-              if (items != null && items.isNotEmpty)
+              if (items != null && (items.isNotEmpty || _renameCount > 0))
                 Padding(
                   padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                  child: Pressable(
-                    onTap: _count > 0 ? _add : null,
-                    child: Container(
-                      height: 52,
-                      alignment: Alignment.center,
-                      decoration: BoxDecoration(
-                        gradient: _count > 0 ? K.brand : null,
-                        color: _count > 0 ? null : K.gray5,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Text(
-                        '$_count개 가져오기',
-                        style: T.headline.copyWith(color: _count > 0 ? K.onBrand : K.label2),
-                      ),
-                    ),
+                  child: Builder(
+                    builder: (context) {
+                      final on = _count > 0 || _renameCount > 0;
+                      return Pressable(
+                        onTap: on ? _add : null,
+                        child: Container(
+                          height: 52,
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            gradient: on ? K.brand : null,
+                            color: on ? null : K.gray5,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Text(
+                            _count > 0 ? '$_count개 가져오기' : '제목 정리하기',
+                            style: T.headline.copyWith(
+                              color: on ? K.onBrand : K.label2,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
                 ),
             ],
@@ -310,11 +482,15 @@ class _Field extends StatelessWidget {
 class _Row extends StatelessWidget {
   const _Row({
     required this.item,
+    required this.title,
     required this.checked,
     required this.onTap,
   });
 
   final EclassItem item;
+
+  /// 적어 둔 강좌 이름까지 반영한 제목.
+  final String title;
   final bool checked;
   final VoidCallback onTap;
 
@@ -335,7 +511,7 @@ class _Row extends StatelessWidget {
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
-                item.title,
+                title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: T.subhead.copyWith(

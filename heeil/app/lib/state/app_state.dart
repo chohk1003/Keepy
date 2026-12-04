@@ -701,6 +701,10 @@ class AppState extends ChangeNotifier {
   /// e-class 캘린더 내보내기 주소. 개인 토큰이 들어 있어 **이 기기에만** 둔다.
   String eclassUrl = '';
 
+  /// 이름 없이 교과목 코드로만 오는 강좌의 이름 (코드 → 이름).
+  /// 한 번 적어 두면 다음 가져오기에도 계속 쓴다 (서윤님 v0.8.1 이식).
+  final Map<String, String> eclassCourseNames = <String, String>{};
+
   void setCalendarRows(int r) {
     calendarRows = r;
     if (thisWeekRow > r) thisWeekRow = r;
@@ -743,6 +747,16 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 강좌 코드의 이름을 통째로 바꾼다 (빈 이름은 지운다).
+  void setEclassCourseNames(Map<String, String> v) {
+    eclassCourseNames.clear();
+    v.forEach((code, name) {
+      final n = name.trim();
+      if (n.isNotEmpty) eclassCourseNames[code] = n;
+    });
+    notifyListeners();
+  }
+
   // ---------------------------------------------------------------- 저장
   Timer? _saveTimer;
 
@@ -777,6 +791,9 @@ class AppState extends ChangeNotifier {
     'notifyTime': '${notifyTime.hour}:${notifyTime.minute}',
     'eclass': eclass,
     'eclassUrl': eclassUrl,
+    'eclassCourseNames': {
+      for (final e in eclassCourseNames.entries) e.key: e.value,
+    },
     'overdueDays': overdueDays,
     'order': {for (final e in manualOrder.entries) e.key: e.value},
     'dayGoals': {for (final e in dayGoals.entries) e.key: e.value.toJson()},
@@ -846,6 +863,15 @@ class AppState extends ChangeNotifier {
     }
     eclassUrl = m['eclassUrl'] as String? ?? '';
     eclass = eclassUrl.isNotEmpty;
+    final rawCourseNames = m['eclassCourseNames'];
+    if (rawCourseNames is Map) {
+      eclassCourseNames.clear();
+      rawCourseNames.forEach((k, v) {
+        if (k is String && v is String && v.trim().isNotEmpty) {
+          eclassCourseNames[k] = v.trim();
+        }
+      });
+    }
     overdueDays = m['overdueDays'] as int? ?? 3;
   }
 
