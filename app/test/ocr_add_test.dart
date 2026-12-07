@@ -1,4 +1,6 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:keepy/pages/ocr_pages.dart';
 import 'package:keepy/state/app_state.dart';
 import 'package:keepy/util/dates.dart';
 
@@ -8,6 +10,65 @@ void main() {
 
   setUp(() => s = AppState(seed: false));
   tearDown(() => s.dispose());
+
+  testWidgets('Android 사진 선택 거부 시 안내를 표시하고 가져오기 화면에 머문다', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: ImportPage()));
+    await tester.pump();
+
+    final photoButton = find.byKey(const Key('ocr-gallery'));
+    await tester.tap(photoButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('허용 안 함'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+
+    expect(
+      find.text('사진 접근을 허용하지 않았어요.\n사진 선택을 다시 눌러 시도할 수 있어요.'),
+      findsOneWidget,
+    );
+    expect(find.byType(ReviewPage), findsNothing);
+    await tester.tap(find.text('확인'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+
+    await tester.tap(photoButton);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('사진 선택 열기'));
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ReviewPage), findsOneWidget);
+  }, variant: const TargetPlatformVariant({TargetPlatform.android}));
+
+  testWidgets('OCR 검토 달력에서 후보 한 개의 기한을 고른다', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: ReviewPage(lines: ['자료 읽기', '발표 연습'])),
+    );
+
+    final firstDue = find.byKey(const Key('ocr-due-0'));
+    final secondDue = find.byKey(const Key('ocr-due-1'));
+    await tester.tap(firstDue);
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byType(CalendarDatePicker), findsOneWidget);
+    await tester.tap(find.text('15'));
+    await tester.pumpAndSettle();
+
+    final today = DateTime.now();
+    final date = DateTime(today.year, today.month, 15);
+    expect(find.byType(CalendarDatePicker), findsNothing);
+    expect(
+      find.descendant(of: firstDue, matching: find.text(dueLabel(date))),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: secondDue, matching: find.text('기한')),
+      findsOneWidget,
+    );
+  });
 
   test('후보마다 다른 기한으로 들어간다', () {
     final today = dayOf(DateTime.now());

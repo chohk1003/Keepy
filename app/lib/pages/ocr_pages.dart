@@ -1,4 +1,5 @@
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -73,6 +74,35 @@ class _ImportPageState extends State<ImportPage>
   void dispose() {
     _scan.dispose();
     super.dispose();
+  }
+
+  Future<void> _selectPhoto() async {
+    if (_busy) return;
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final allowed = await showCupertinoDialog<bool>(
+        context: context,
+        builder: (ctx) => CupertinoAlertDialog(
+          title: const Text('사진 선택을 열까요?'),
+          content: const Text('직접 고른 사진 한 장을 가져와 글자를 인식해요.'),
+          actions: [
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('허용 안 함'),
+            ),
+            CupertinoDialogAction(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('사진 선택 열기'),
+            ),
+          ],
+        ),
+      );
+      if (!mounted || allowed == null) return;
+      if (!allowed) {
+        await _notice('사진 접근을 허용하지 않았어요.\n사진 선택을 다시 눌러 시도할 수 있어요.');
+        return;
+      }
+    }
+    await _run(OcrSource.gallery);
   }
 
   Future<void> _run(OcrSource source) async {
@@ -206,7 +236,7 @@ class _ImportPageState extends State<ImportPage>
                     label: '사진 선택',
                     primary: false,
                     busy: _busy,
-                    onTap: () => _run(OcrSource.gallery),
+                    onTap: _selectPhoto,
                   ),
                 ),
               ],
@@ -660,11 +690,14 @@ Future<({DateTime? value})?> showDueSheet(
             ),
             SizedBox(
               height: 340,
-              child: CalendarDatePicker(
-                initialDate: current ?? today,
-                firstDate: DateTime(today.year - 1),
-                lastDate: DateTime(today.year + 10),
-                onDateChanged: (d) => Navigator.pop(ctx, (value: dayOf(d))),
+              child: Material(
+                type: MaterialType.transparency,
+                child: CalendarDatePicker(
+                  initialDate: current ?? today,
+                  firstDate: DateTime(today.year - 1),
+                  lastDate: DateTime(today.year + 10),
+                  onDateChanged: (d) => Navigator.pop(ctx, (value: dayOf(d))),
+                ),
               ),
             ),
           ],

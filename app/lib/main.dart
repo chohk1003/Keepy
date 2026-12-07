@@ -10,6 +10,7 @@ import 'data/firestore_backend.dart';
 import 'data/local_store.dart';
 import 'data/sync_store.dart';
 import 'pages/home_shell.dart';
+import 'services/task_reminders.dart';
 import 'state/app_state.dart';
 import 'theme.dart';
 import 'widgets/companion_art.dart';
@@ -40,12 +41,20 @@ class KeepyBoot extends StatefulWidget {
 
 class _KeepyBootState extends State<KeepyBoot> {
   AppState? _state;
+  TaskReminders? _reminders;
   String? _error;
 
   @override
   void initState() {
     super.initState();
     _start();
+  }
+
+  @override
+  void dispose() {
+    _reminders?.dispose();
+    _state?.dispose();
+    super.dispose();
   }
 
   Future<void> _start() async {
@@ -77,6 +86,7 @@ class _KeepyBootState extends State<KeepyBoot> {
       return;
     }
     setState(() => _state = state);
+    _reminders = TaskReminders.start(state);
   }
 
   @override

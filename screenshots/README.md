@@ -11,7 +11,7 @@
 
 ```powershell
 # 2MB 넘는 파일 찾기 — 결과가 비어 있어야 한다
-Get-ChildItem screenshots -Filter *.png | Where-Object Length -gt 2MB
+Get-ChildItem screenshots -File | Where-Object { $_.Extension -in '.png', '.jpg' -and $_.Length -gt 2MB }
 ```
 
 ## 찍을 목록
@@ -19,17 +19,17 @@ Get-ChildItem screenshots -Filter *.png | Where-Object Length -gt 2MB
 | 파일 | 내용 | 기준 | 상태 |
 |---|---|---|---|
 | `01_import_entry.png` | 가져오기 화면 — [촬영] [사진 선택] | ① 사진→후보→저장 | 🟢 있음 (위젯 캡처) |
-| `02_source_photo.png` | 시험용 종이 메모 원본 (개인정보 없는 것) | ① | 🔴 실기기 |
-| `03_review.png` | 후보 검토 — 체크·제목 수정·`N줄 · 0.00초` | ① ④ | 🔴 실기기 |
-| `04_review_due.png` | 후보별 마감일 지정 | ① | 🔴 실기기 |
-| `05_saved_main.png` | 저장 후 메인 목록 (검토 화면에서 이어진 것) | ① | 🔴 실기기 |
-| `06_airplane_review.png` | 비행기 모드(상태바 ✈)에서 인식 성공 | ② 비행기 모드 | 🔴 실기기 |
-| `07_permission_camera.png` | 카메라 권한 거부 안내 | ③ 권한 거부 안내 | 🔴 실기기 |
-| `08_permission_photo.png` | 사진 접근 거부 안내 | ③ | 🔴 실기기 |
-| `09_cache_empty.png` | `adb shell run-as kr.ac.hansung.keepy ls -R cache` — 원본 없음 | ③ 원본 미저장 | 🔴 실기기 |
+| `02_source_photo.jpg` | 시험용 종이 메모 원본 (개인정보 없는 것) | ① | 🟢 있음 (실기기) |
+| `03_review.jpg` | 후보 검토 — 체크·제목 수정·`N줄 · 0.00초` | ① ④ | 🟢 있음 (실기기) |
+| `04_review_due.jpg` | 후보별 마감일 지정 | ① | 🟢 있음 (실기기) |
+| `05_saved_main.jpg` | 저장 후 메인 목록 (검토 화면에서 이어진 것) | ① | 🟢 있음 (실기기) |
+| `06_airplane_review.jpg` | 비행기 모드(상태바 ✈)에서 인식 성공 | ② 비행기 모드 | 🟢 있음 (실기기) |
+| `07_permission_camera.jpg` | 카메라 권한 거부 안내 | ③ 권한 거부 안내 | 🟢 있음 (실기기) |
+| `08_permission_photo.jpg` | 사진 접근 거부 안내 | ③ | 🟢 있음 (실기기) |
+| `09_cache_empty.png` | `adb shell run-as kr.ac.hansung.keepy ls -R cache` — 원본 없음 | ③ 원본 미저장 | 🟢 있음 (ADB) |
 | `10_month_calendar.png` | 한 달 달력 (오늘 요약 카드가 같이 보이게) | 부가 | 🟢 있음 (위젯 캡처) |
 | `11_reorder_editing.png` | 편집 모드 손잡이로 순서 바꾸는 중 | 부가 | 🟢 있음 (위젯 캡처) |
-| `12_main_list.png` | 메인 목록·태그·오늘 요약 | 부가 | 🟢 있음 (위젯 캡처) |
+| `12_due_reminder.jpg` | Android 알림 패널의 오후 8시 할 일 마감 알림 | 부가 | 🟢 있음 (실기기) |
 
 ## 기기 없이 찍는 법 (부가 화면)
 
@@ -40,9 +40,7 @@ cd app
 flutter test test/mp4_screenshots_test.dart --dart-define=KEEPY_PREVIEWS=..\screenshots
 ```
 
-🔴 표시는 **이 방법으로 대신할 수 없다.** 데스크톱·웹에는 ML Kit 플러그인이 없어
-인식이 샘플 폴백으로 빠지고 앱이 검토 화면에 '샘플' 배지를 붙인다 — 인식 증거가 되지 않는다.
-카메라·권한 거부·비행기 모드·앱 캐시 확인도 마찬가지로 실기기에서만 나온다.
+02~08과 12는 Android 실기기 자료입니다. 09는 연결된 실기기의 앱 캐시를 ADB로 확인한 결과입니다.
 
 ## 찍기 전에
 

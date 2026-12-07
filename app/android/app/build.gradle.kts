@@ -10,6 +10,7 @@ android {
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -40,6 +41,7 @@ android {
 }
 
 dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // ML Kit 한국어 텍스트 인식 모델 (MP4)
     // google_mlkit_text_recognition 플러그인은 라틴 문자만 implementation으로 걸고
     // 한국어 모델은 compileOnly로만 선언한다. 여기서 직접 넣지 않으면
